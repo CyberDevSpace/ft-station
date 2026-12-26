@@ -15,9 +15,11 @@ use std::time::{Duration, Instant};
 
 use fts_decode::{Ft8Session, Wave as DecodeWave};
 use fts_engine::api::{Automation, Listening, MeterKind, QrzAnswer, RigStatus, Tx, Wave};
+use fts_engine::api::{UpdateFailure, UpdateStatus, UpdateStep, Way};
 use fts_engine::playback::{period_from_name, read_wav};
 use fts_engine::rx::Timing;
 use fts_engine::settings::{PttMethod, RigKind};
+use fts_engine::update::{Arch, Build, Os, Program, Updates};
 use fts_engine::{Engine, EngineCommand, EngineEvent, EngineEvents, Options, Settings, settings};
 use mfsk_core::encoder::{TxAudio, encode};
 
@@ -904,5 +906,128 @@ fn lotw_is_offered_while_the_application_says_an_interface_is_there() {
         rest.iter().all(|e| !matches!(e, EngineEvent::Lotw(_))),
         "a refused request changes nothing the interfaces show"
     );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// A stand-in for the project's releases: each of the paths is answered with its body and
+/// anything else with 404. With its address, the first line of every request it took.
+fn releases(answers: Vec<(String, Vec<u8>)>) -> (String, Arc<Mutex<Vec<String>>>) {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let address = format!("http://{}", listener.local_addr().unwrap());
+    let asked = Arc::new(Mutex::new(Vec::new()));
+    let a = asked.clone();
+    std::thread::spawn(move || {
+        for stream in listener.incoming() {
+            let Ok(mut stream) = stream else { return };
+            let mut lines = BufReader::new(stream.try_clone().unwrap()).lines();
+            let first = lines.next().and_then(Result::ok).unwrap_or_default();
+            // The rest of the request, to the empty line that ends it.
+            let _ = lines.find(|line| line.as_ref().map_or(true, String::is_empty));
+            let path = first.split(' ').nth(1).unwrap_or_default();
+            let body = answers.iter().find(|(p, _)| p == path).map(|(_, b)| b);
+            let head = match body {
+                Some(body) => format!("HTTP/1.1 200 OK\r\nContent-Length: {}\r\n", body.len()),
+                None => "HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\n".to_string(),
+            };
+            let head = format!("{head}Connection: close\r\n\r\n");
+            // Kept before it is answered: whoever has the answer finds the request here.
+            a.lock().unwrap().push(first);
+            let _ = stream.write_all(head.as_bytes());
+            let _ = stream.write_all(body.map_or(&[][..], Vec::as_slice));
+        }
+    });
+    (address, asked)
+}
+
+/// "A newer version is out", as a program starts the engine for it: told what copy it is, the
+/// engine asks for the newest release by itself, shortly after its start, and tells of the
+/// newer one. What an earlier update left in the configuration folder is gone by then. And a
+/// file that is not the release's, by its SHA256, is fetched and never started.
+#[test]
+fn a_newer_version_is_asked_for_and_told_of() {
+    const SETUP: &str = "ft-station-windows-x86_64-setup.exe";
+    let dir = temp_dir("update");
+    let staged = dir.join("update").join("setup.exe");
+    std::fs::create_dir_all(dir.join("update")).unwrap();
+    std::fs::write(&staged, b"what an update left").unwrap();
+    let another = b"not the installer of the release".to_vec();
+    let manifest = format!(
+        r#"{{"version": "999.0.0", "notes": {{"en": "What is new.", "uk": "Що нового."}},
+            "files": [{{"file": "{SETUP}", "kind": "installer", "os": "windows",
+                        "arch": "x86_64", "size": {}, "sha256": "{}"}}]}}"#,
+        another.len(),
+        "0".repeat(64)
+    );
+    let (address, asked) = releases(vec![
+        ("/latest/download/manifest.json".into(), manifest.into()),
+        (format!("/download/v999.0.0/{SETUP}"), another),
+    ]);
+    settings::save(&dir, &quiet(Settings::default()), "").unwrap();
+    let before = Instant::now();
+    let (engine, events) = Engine::start(Options {
+        config_dir: Some(dir.clone()),
+        updates: Some(Updates {
+            program: Some(Program {
+                build: Build::Web,
+                os: Os::Windows,
+                arch: Arch::X86_64,
+                installed: true,
+                arguments: false,
+            }),
+            releases: address.clone(),
+            proxy: None,
+        }),
+        ..Options::default()
+    })
+    .unwrap();
+    let update = |e: &EngineEvent| match e {
+        EngineEvent::Update(u) => Some(u.clone()),
+        _ => None,
+    };
+    let told: Vec<UpdateStatus> = until(&events, |e| update(e).is_some())
+        .iter()
+        .filter_map(update)
+        .collect();
+    assert!(
+        before.elapsed() > Duration::from_secs(4),
+        "not as it starts"
+    );
+    let offer = told[0].available.clone().unwrap();
+    assert_eq!(
+        (offer.version.as_str(), offer.way),
+        ("999.0.0", Way::Install)
+    );
+    assert_eq!(offer.notes.uk, "Що нового.");
+    let file = offer.file.unwrap();
+    assert_eq!(file.address, format!("{address}/download/v999.0.0/{SETUP}"));
+    assert!(
+        !staged.exists(),
+        "what an update left is cleared at the start"
+    );
+
+    engine.send(EngineCommand::InstallUpdate);
+    let told = until(&events, |e| update(e).is_some_and(|u| u.failed.is_some()));
+    assert!(!told.contains(&EngineEvent::Quit));
+    let told: Vec<UpdateStatus> = told.iter().filter_map(update).collect();
+    let total = file.size;
+    let first = Some(UpdateStep::Downloading { done: 0, total });
+    assert_eq!(told[0].step, first);
+    let last = &told[told.len() - 1];
+    assert_eq!(
+        (last.step, last.failed),
+        (None, Some(UpdateFailure::Mismatch))
+    );
+    let written = std::fs::read_dir(dir.join("update")).unwrap().count();
+    assert_eq!(written, 0, "nothing of it was written");
+    let asked = asked.lock().unwrap().clone();
+    assert_eq!(
+        asked,
+        [
+            "GET /latest/download/manifest.json HTTP/1.1".to_string(),
+            format!("GET /download/v999.0.0/{SETUP} HTTP/1.1"),
+        ]
+    );
+    engine.send(EngineCommand::Shutdown);
+    until(&events, |e| *e == EngineEvent::Stopped);
     let _ = std::fs::remove_dir_all(&dir);
 }

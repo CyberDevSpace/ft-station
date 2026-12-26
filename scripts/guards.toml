@@ -370,6 +370,144 @@ new = '''
         }'''
 tests = ["pounce_waits_for_the_partner_to_call_cq"]
 
+[[guard]]
+rule = "5"
+breaks = "an update begins without asking what it would interrupt"
+file = "crates/fts-engine/src/engine.rs"
+suite = "engine"
+old = '''
+        if let Some(why) = self.holds_update() {
+            self.update_status.failed = Some(why);
+            self.tell_update();
+            return;
+        }'''
+new = ''
+tests = ["an_update_is_refused_while_the_station_transmits"]
+
+[[guard]]
+rule = "5"
+breaks = "the installer of an update is started over what began while it was fetched"
+file = "crates/fts-engine/src/engine.rs"
+suite = "engine"
+old = '''
+        let started = fetched.and_then(|installer| match self.holds_update() {
+            Some(why) => Err(why),
+            None => (self.launch)(&installer, build).map_err(|_| UpdateFailure::Launch),
+        });'''
+new = '''
+        let started = fetched.and_then(|installer| {
+            (self.launch)(&installer, build).map_err(|_| UpdateFailure::Launch)
+        });'''
+tests = ["an_update_is_refused_while_the_station_transmits"]
+
+[[guard]]
+rule = "5"
+breaks = "an update begins with Enable Tx on"
+file = "crates/fts-engine/src/engine.rs"
+suite = "engine"
+old = '''
+        } else if self.qso.tx_enabled() {
+            Some(UpdateFailure::TxEnabled)'''
+new = ''
+tests = ["an_update_is_refused_while_the_station_transmits"]
+
+[[guard]]
+rule = "5"
+breaks = "an update begins while Tune is on"
+file = "crates/fts-engine/src/engine.rs"
+suite = "engine"
+old = '''
+        if self.tune.is_some() {
+            Some(UpdateFailure::Tuning)
+        } else if self.tx.is_some() || self.ptt_tail.is_some() {'''
+new = '''
+        if self.tx.is_some() || self.ptt_tail.is_some() {'''
+tests = ["an_update_is_refused_while_the_station_transmits"]
+
+[[guard]]
+rule = "5"
+breaks = "an update begins while a transmission is under way"
+file = "crates/fts-engine/src/engine.rs"
+suite = "engine"
+old = '        } else if self.tx.is_some() || self.ptt_tail.is_some() {'
+new = '        } else if self.ptt_tail.is_some() {'
+tests = ["an_update_is_refused_while_the_station_transmits"]
+
+[[guard]]
+rule = "5"
+breaks = "an update begins while PTT is still on past a transmission"
+file = "crates/fts-engine/src/engine.rs"
+suite = "engine"
+old = '        } else if self.tx.is_some() || self.ptt_tail.is_some() {'
+new = '        } else if self.tx.is_some() {'
+tests = ["an_update_is_refused_while_the_station_transmits"]
+
+[[guard]]
+rule = "5"
+breaks = "an update begins while Test PTT keys the transceiver"
+file = "crates/fts-engine/src/engine.rs"
+suite = "engine"
+old = '''
+        } else if self.test_ptt {
+            Some(UpdateFailure::TestPtt)'''
+new = ''
+tests = ["an_update_waits_for_test_ptt_to_go_off"]
+
+[[guard]]
+rule = "5"
+breaks = "an update begins in a QSO whose report has come"
+file = "crates/fts-engine/src/engine.rs"
+suite = "engine"
+old = '        let in_qso = |p: &qso::Partner| !p.logged && (p.rst_sent.is_some() || p.rst_rcvd.is_some());'
+new = '        let in_qso = |p: &qso::Partner| !p.logged && p.rst_sent.is_some();'
+tests = ["an_update_is_refused_while_the_station_transmits"]
+
+[[guard]]
+rule = "5"
+breaks = "an update begins in a QSO our report has gone out in"
+file = "crates/fts-engine/src/engine.rs"
+suite = "engine"
+old = '        let in_qso = |p: &qso::Partner| !p.logged && (p.rst_sent.is_some() || p.rst_rcvd.is_some());'
+new = '        let in_qso = |p: &qso::Partner| !p.logged && p.rst_rcvd.is_some();'
+tests = ["an_update_is_refused_while_the_station_transmits"]
+
+[[guard]]
+rule = "5"
+breaks = "a message goes out after the installer of an update was started"
+file = "crates/fts-engine/src/engine.rs"
+suite = "engine"
+old = '''
+        if self.installing() {
+            self.stop();
+            self.qso_status();
+            return;
+        }'''
+new = ''
+tests = ["no_transmission_begins_once_the_installer_runs"]
+
+[[guard]]
+rule = "5"
+breaks = "Tune starts after the installer of an update was started"
+file = "crates/fts-engine/src/engine.rs"
+suite = "engine"
+old = '''
+        if self.installing() {
+            return;
+        }
+        if self.tune.is_some() {'''
+new = '''
+        if self.tune.is_some() {'''
+tests = ["no_transmission_begins_once_the_installer_runs"]
+
+[[guard]]
+rule = "5"
+breaks = "Test PTT keys the transceiver after the installer of an update was started"
+file = "crates/fts-engine/src/engine.rs"
+suite = "engine"
+old = '                let refused = on && self.installing();'
+new = '                let refused = false;'
+tests = ["no_transmission_begins_once_the_installer_runs"]
+
 # ---- 6 ----
 
 [[guard]]
@@ -511,6 +649,17 @@ suite = "web"
 old = 'const SPECTRUM_BUFFER: usize = 32;'
 new = 'const SPECTRUM_BUFFER: usize = 4096;'
 no_test = "the size is the rule's own number, and nothing a test can see depends on it: a page that falls behind misses the older lines at any size"
+
+# ---- 11 ----
+
+[[guard]]
+rule = "11"
+breaks = "the installer of an update is kept whatever its SHA256"
+file = "crates/fts-engine/src/update.rs"
+suite = "engine"
+old = '    if bytes.len() as u64 != size || sha256(&bytes) != sum {'
+new = '    if bytes.len() as u64 != size || sum.is_empty() {'
+tests = ["a_file_that_is_not_the_releases_is_never_written", "the_installer_is_started_only_when_it_is_the_releases"]
 
 # ---- 13 ----
 
@@ -787,10 +936,10 @@ suite = "engine"
 old = '''
         let refused = if self.lotw_offer().is_none() {
             Some(Ending::NotOffered)
-        } else if Self::update_running() {
+        } else if self.update_running() {
 '''
 new = '''
-        let refused = if Self::update_running() {
+        let refused = if self.update_running() {
 '''
 tests = ["lotw_is_offered_only_while_an_interface_can_show_the_question"]
 
@@ -994,6 +1143,28 @@ suite = "web"
 old = '    let _connected = hub.connected();'
 new = '    let _connected = ();'
 tests = ["the_pages_connected_are_counted_by_the_server_itself"]
+
+[[guard]]
+rule = "14"
+breaks = "the program updates itself over a request in work, and what was sent is not known"
+file = "crates/fts-engine/src/engine.rs"
+suite = "engine"
+old = '''
+        } else if self.lotw_running() {
+            Some(UpdateFailure::Lotw)'''
+new = ''
+tests = ["a_request_and_an_update_keep_out_of_each_others_way"]
+
+[[guard]]
+rule = "14"
+breaks = "a request is begun while the program is being updated"
+file = "crates/fts-engine/src/engine/lotw.rs"
+suite = "engine"
+old = '''
+        } else if self.update_running() {
+            Some(Ending::Updating)'''
+new = ''
+tests = ["a_request_and_an_update_keep_out_of_each_others_way"]
 
 # ---- page ----
 

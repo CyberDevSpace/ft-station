@@ -145,22 +145,17 @@ impl State {
     }
 
     /// Whether a request is in work. A second request asks before it starts, and is answered
-    /// [`Ending::Busy`]. An update of the program is to ask too, before it starts, and wait: one
-    /// that restarts the program in the middle of an upload leaves the operator not knowing
-    /// what went.
-    fn lotw_running(&self) -> bool {
+    /// [`Ending::Busy`]. An update of the program asks too ([`State::holds_update`]): one that
+    /// restarts the program in the middle of an upload leaves the operator not knowing what
+    /// went.
+    pub(super) fn lotw_running(&self) -> bool {
         self.lotw.run.is_some()
     }
 
-    /// Whether an update of the program is being installed. A request asks before it starts,
-    /// and is answered [`Ending::Updating`] while one is.
-    ///
-    /// The program does not update itself yet, so the answer is no, whatever the state. The
-    /// update (part B) is what will answer here, from the state, and what will ask
-    /// [`State::lotw_running`] before it starts: these two are the one place where a request
-    /// and an update keep out of each other's way.
-    fn update_running() -> bool {
-        false
+    /// Whether an update of the program is on its way, from the operator's "Update" on. A
+    /// request asks before it starts, and is answered [`Ending::Updating`] while one is.
+    fn update_running(&self) -> bool {
+        self.update_status.step.is_some()
     }
 
     /// What the site's pages are told LoTW can do here: nothing while there is no interface to
@@ -378,7 +373,7 @@ impl State {
         };
         let refused = if self.lotw_offer().is_none() {
             Some(Ending::NotOffered)
-        } else if Self::update_running() {
+        } else if self.update_running() {
             Some(Ending::Updating)
         } else if self.lotw_running() {
             Some(Ending::Busy)
@@ -539,7 +534,7 @@ mod tests {
 
     use super::super::Events;
     use super::*;
-    use crate::api::{EngineCommand, Kept};
+    use crate::api::{EngineCommand, Kept, UpdateFailure, UpdateStep};
     use crate::lotw::fetch::tests::{Lotw as Listener, Says, list};
     use crate::lotw::secret::Keeper;
     use crate::lotw::secret::tests::with_a_tool::{SLOW, script};
@@ -1006,6 +1001,39 @@ mod tests {
         b.a_while(Duration::from_millis(200));
         assert!(b.state.lotw.status.test_only);
         assert!(b.shown().iter().all(|status| status.test_only));
+    }
+
+    /// The program does not update itself over a request, also one that waits for the operator:
+    /// what became of it would be lost. And no request is begun while an update is on its way.
+    #[test]
+    fn a_request_and_an_update_keep_out_of_each_others_way() {
+        let mut b = bench("lotw-update", |_| {}, |_| {});
+        let (mut ours, _) = b.page(&[SITE]);
+        assert_eq!(b.state.holds_update(), None);
+        b.asked_about(&mut ours, "r1", &["DL1ABC"]);
+        assert_eq!(b.state.holds_update(), Some(UpdateFailure::Lotw));
+        b.reply("r1", Answer::Cancel);
+        b.ended();
+        assert_eq!(b.state.holds_update(), None);
+        let _ = b.answer(&mut ours, "r1");
+
+        for (id, step) in [
+            ("r2", UpdateStep::Downloading { done: 0, total: 7 }),
+            ("r3", UpdateStep::Verifying),
+            ("r4", UpdateStep::Installing),
+        ] {
+            b.state.update_status.step = Some(step);
+            ask(&mut ours, id, &["K1ABC"], &[]);
+            let refused = b.frame(&mut ours);
+            assert_eq!(
+                (&refused["type"], &refused["id"], &refused["status"]),
+                (&json!("lotw_result"), &json!(id), &json!("failed"))
+            );
+            assert!(b.state.lotw.run.is_none());
+        }
+        // The update came to nothing: the next request is taken.
+        b.state.update_status.step = None;
+        b.asked_about(&mut ours, "r5", &["K1ABC"]);
     }
 
     /// A10: "do not ask again" is saved for the callsign, and its next small request is sent

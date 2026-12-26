@@ -20,6 +20,7 @@ use eframe::egui;
 use ft_station_desktop::{Lang, Station, Words};
 use ft_station_web::{Access, DEFAULT_PORT, Hub, serve_to_network_by_setting};
 use fts_engine::api::{Level, Notice};
+use fts_engine::update::{Build, Updates};
 use fts_engine::{Engine, EngineCommand, EngineEvent, EngineEvents, LotwOptions, Options};
 
 const USAGE: &str = "\
@@ -79,6 +80,9 @@ fn main() -> ExitCode {
             window: true,
             ..LotwOptions::of_this_computer()
         },
+        // "A newer version is out": what this copy is, for the engine to ask the project's
+        // releases with.
+        updates: Some(Updates::of(Build::Desktop)),
     }) {
         Ok(started) => started,
         Err(e) => {

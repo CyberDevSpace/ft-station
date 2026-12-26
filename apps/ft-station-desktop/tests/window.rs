@@ -43,6 +43,9 @@ fn kind(c: &EngineCommand) -> &'static str {
         EngineCommand::ListRigs => "list_rigs",
         EngineCommand::UpdateHamlib => "update_hamlib",
         EngineCommand::RevertHamlibUpdate => "revert_hamlib_update",
+        EngineCommand::CheckUpdate => "check_update",
+        EngineCommand::DismissUpdate => "dismiss_update",
+        EngineCommand::InstallUpdate => "install_update",
         EngineCommand::TestCat(_) => "test_cat",
         EngineCommand::TestPtt(_) => "test_ptt",
         EngineCommand::Monitor(_) => "monitor",
@@ -98,7 +101,7 @@ fn kind(c: &EngineCommand) -> &'static str {
 /// All but `shutdown`, the window closing, which the engine ends with; `activity`, which every
 /// key and click sends ([`a_key_or_a_click_tells_the_engine_the_operator_is_there`]); and
 /// `notice`, which the server of the web page sends beside the window (`main.rs`).
-const FROM_THE_WINDOW: [&str; 57] = [
+const FROM_THE_WINDOW: [&str; 60] = [
     "settings",
     "qrz_password",
     "lotw_password",
@@ -110,6 +113,9 @@ const FROM_THE_WINDOW: [&str; 57] = [
     "list_rigs",
     "update_hamlib",
     "revert_hamlib_update",
+    "check_update",
+    "dismiss_update",
+    "install_update",
     "test_cat",
     "test_ptt",
     "monitor",
@@ -704,6 +710,7 @@ fn every_command_the_web_page_gives_the_window_gives_too() {
     all.extend(rest);
     all.extend(radio_tab_driven());
     all.extend(hamlib_update_driven());
+    all.extend(update_driven());
     all.extend(tx_macros_driven());
     all.extend(keep_tx5_driven());
     all.extend(delete_saved_driven());
@@ -731,6 +738,404 @@ fn every_command_the_web_page_gives_the_window_gives_too() {
     assert!(missing.is_empty(), "not given from the window: {missing:?}");
     assert!(!given.contains("shutdown"));
     assert!(!given.contains("notice"));
+}
+
+/// What is new in the stand-in release: its author's text, with what a page or Markdown would
+/// draw or follow.
+const NOTES: &str = "<b>Faster</b> decoding.\n- [the log](https://example.org/log) is **kept**";
+
+/// The newer version 9.0.0, and what a copy that can do `way` about it is offered: the
+/// installer where it updates itself or was started with arguments, its archive elsewhere, no
+/// file where the release has none for it.
+fn offer(way: Way) -> UpdateOffer {
+    let releases = "https://example.org/ft-station/releases";
+    let name = match way {
+        Way::Install | Way::Arguments => "ft-station-windows-x86_64-setup.exe",
+        Way::System | Way::Unpacked | Way::NoFile => "ft-station-desktop-linux-x86_64.tar.gz",
+    };
+    let file = UpdateFile {
+        name: name.into(),
+        address: format!("{releases}/download/v9.0.0/{name}"),
+        size: 23_456_789,
+    };
+    UpdateOffer {
+        version: "9.0.0".into(),
+        notes: Notes {
+            en: NOTES.into(),
+            uk: "Швидше декодування.".into(),
+        },
+        way,
+        file: (way != Way::NoFile).then_some(file),
+        page: format!("{releases}/tag/v9.0.0"),
+    }
+}
+
+/// The engine's word of the newer version, for a copy that can do `way` about it.
+fn out(way: Way) -> UpdateStatus {
+    UpdateStatus {
+        available: Some(offer(way)),
+        ..UpdateStatus::default()
+    }
+}
+
+/// Every text the window shows: what its widgets are named, and what its labels say, each
+/// whole and not by its lines.
+fn texts(h: &Harness<'_, Station>) -> BTreeSet<String> {
+    let said = |n: &AccessKitNode<'_>| {
+        let whole = n.role() != Role::TextRun;
+        n.label().or_else(|| n.value()).filter(|_| whole)
+    };
+    h.query_all(by().predicate(|n| said(n).is_some()))
+        .filter_map(|n| said(&n.accesskit_node()))
+        .collect()
+}
+
+/// "A newer version is out", driven, and what the window sent. Nothing of it is there until
+/// the engine tells of one; then the status bar says so and no more, and its word opens the
+/// window "Update": both versions, what is new as plain text, the release's page, "Update"
+/// where this copy updates itself, and "Skip this version". The menu "Help" asks now and has
+/// "check for updates" of the settings.
+fn update_driven() -> Vec<EngineCommand> {
+    let (mut h, sent) = window(Lang::En, &[]);
+    h.run();
+    let mut given = Vec::new();
+    assert!(h.query_by_label_contains("is out").is_none());
+
+    h.state_mut().apply(&EngineEvent::Update(out(Way::Install)));
+    h.run();
+    h.get(by().label("Version 9.0.0 is out").role(Role::Link));
+    assert!(
+        h.query_by_label_contains("You have").is_none(),
+        "the window waits to be asked for"
+    );
+    assert_eq!(taken(&sent), [], "and the engine is asked nothing");
+    h.get_by_label("Version 9.0.0 is out").click();
+    h.run();
+    h.get_by_label("FT Station 9.0.0 is out. You have test.");
+    // As text: no part of it is a link, and its marks are shown as written.
+    h.get_by_label("What is new:");
+    assert_eq!(h.get_by_label(NOTES).accesskit_node().role(), Role::Label);
+    assert!(h.query_by_label("the log").is_none());
+    let links = |h: &Harness<'_, Station>| {
+        let links = h.query_all_by_role(Role::Link);
+        links
+            .filter_map(|n| n.accesskit_node().label())
+            .collect::<BTreeSet<_>>()
+    };
+    let (page, word) = ("The release's page", "Version 9.0.0 is out");
+    assert_eq!(links(&h), BTreeSet::from([page.into(), word.into()]));
+    assert_eq!(taken(&sent), []);
+    h.get(by().label("Update").role(Role::Button)).click();
+    h.run();
+    given.extend(taken(&sent));
+    assert_eq!(given, [EngineCommand::InstallUpdate]);
+    // The keys are the window's own while it is up: none reaches the station behind it, and Esc
+    // closes it and halts nothing.
+    h.key_press(Key::F2);
+    h.run();
+    h.key_press_modifiers(Modifiers::COMMAND, Key::O);
+    h.run();
+    h.get_by_label_contains("You have");
+    assert_eq!(taken(&sent), []);
+    h.key_press(Key::Escape);
+    h.run();
+    assert!(h.query_by_label_contains("You have").is_none());
+    assert_eq!(taken(&sent), []);
+    h.get_by_label("Version 9.0.0 is out").click();
+    h.run();
+    // It stays up, to say how the update goes; "Skip this version" closes it.
+    h.get_by_label("Skip this version").click();
+    h.run();
+    let skipped = taken(&sent);
+    assert_eq!(skipped, [EngineCommand::DismissUpdate]);
+    given.extend(skipped);
+    assert!(h.query_by_label_contains("You have").is_none());
+    // The engine takes the notice away: the status bar says nothing more.
+    h.state_mut()
+        .apply(&EngineEvent::Update(UpdateStatus::default()));
+    h.run();
+    assert!(h.query_by_label_contains("is out").is_none());
+
+    // "Help": asked now, with the answer in the window.
+    h.get_by_label("Help").click();
+    h.run();
+    h.get_by_label("Check for updates now").click();
+    h.run();
+    let asked = taken(&sent);
+    assert_eq!(asked, [EngineCommand::CheckUpdate]);
+    given.extend(asked);
+    h.get_by_label("You have FT Station test.");
+    for (check, said) in [
+        (UpdateCheck::Asking, "Asking for the newest version…"),
+        (UpdateCheck::Newest, "It is the newest version."),
+        (
+            UpdateCheck::NoAnswer,
+            "No answer came about the newest version. Try again later.",
+        ),
+    ] {
+        let status = UpdateStatus {
+            check,
+            ..UpdateStatus::default()
+        };
+        h.state_mut().apply(&EngineEvent::Update(status));
+        h.run();
+        h.get_by_label(said);
+        assert!(h.query_by_role_and_label(Role::Button, "Update").is_none());
+        assert!(h.query_by_label("Skip this version").is_none());
+    }
+    h.get_by_label("OK").click();
+    h.run();
+    assert!(h.query_by_label_contains("You have").is_none());
+    // And "check for updates", on from the start: one setting of the engine's.
+    h.get_by_label("Help").click();
+    h.run();
+    h.get_by_label("Check for updates once a day").click();
+    h.run();
+    let commands = taken(&sent);
+    let [EngineCommand::Settings(s)] = commands.as_slice() else {
+        panic!("{commands:?}");
+    };
+    let mut off = settings();
+    assert!(off.update.check);
+    off.update.check = false;
+    assert_eq!(**s, off, "nothing else changes");
+    given
+}
+
+#[test]
+fn a_newer_version_is_told_of_in_the_status_bar_and_in_its_window() {
+    let given: BTreeSet<&str> = update_driven().iter().map(kind).collect();
+    let all = ["check_update", "dismiss_update", "install_update"];
+    assert_eq!(given, BTreeSet::from(all));
+}
+
+/// Where this copy does not update itself there is no "Update": the window says why, and
+/// offers the file of the release that is the copy's own, to fetch with the browser, where the
+/// release has one.
+#[test]
+fn a_copy_that_does_not_update_itself_is_given_its_file() {
+    let archive = "ft-station-desktop-linux-x86_64.tar.gz (23.5 MB)";
+    let installer = "ft-station-windows-x86_64-setup.exe (23.5 MB)";
+    for (way, why, file) in [
+        (
+            Way::System,
+            "No installer is made for this system",
+            Some(archive),
+        ),
+        (
+            Way::Unpacked,
+            "This copy was unpacked from an archive",
+            Some(archive),
+        ),
+        (
+            Way::Arguments,
+            "This copy was started with arguments",
+            Some(installer),
+        ),
+        (
+            Way::NoFile,
+            "This release has no file for this system.",
+            None,
+        ),
+    ] {
+        let (mut h, sent) = window(Lang::En, &[EngineEvent::Update(out(way))]);
+        h.run();
+        h.get_by_label("Version 9.0.0 is out").click();
+        h.run();
+        h.get_by_label_contains(why);
+        assert!(
+            h.query_by_role_and_label(Role::Button, "Update").is_none(),
+            "{way:?}"
+        );
+        let links = h.query_all_by_role(Role::Link);
+        let links: BTreeSet<String> = links.filter_map(|n| n.accesskit_node().label()).collect();
+        let mut expected = BTreeSet::from(["The release's page", "Version 9.0.0 is out"]);
+        expected.extend(file);
+        assert_eq!(links, expected.into_iter().map(String::from).collect());
+        h.get_by_label("Skip this version");
+        assert_eq!(taken(&sent), [], "{way:?}");
+    }
+    // Ukrainian notes for the Ukrainian window; English for every other language.
+    for (lang, notes) in [(Lang::Uk, "Швидше декодування."), (Lang::De, NOTES)] {
+        let (mut h, _) = window(lang, &[EngineEvent::Update(out(Way::System))]);
+        h.run();
+        h.get_by_role(Role::Link).click();
+        h.run();
+        h.get_by_label(notes);
+    }
+    // A release that says what is new in one of them only is told of in that one.
+    let mut english = out(Way::System);
+    english.available.as_mut().unwrap().notes.uk.clear();
+    let (mut h, _) = window(Lang::Uk, &[EngineEvent::Update(english)]);
+    h.run();
+    h.get_by_label("Вийшла версія 9.0.0").click();
+    h.run();
+    h.get_by_label("Вийшла FT Station 9.0.0. У вас test.");
+    h.get_by_label(NOTES);
+}
+
+/// How far an update has got and why one did not happen are said in the window "Update", each
+/// in a sentence of its own, in every language. While an update goes on, "Update" and "Skip
+/// this version" wait.
+#[test]
+fn every_step_and_every_failure_of_an_update_has_its_sentence() {
+    let steps = [
+        UpdateStep::Downloading {
+            done: 1_500_000,
+            total: 23_456_789,
+        },
+        UpdateStep::Verifying,
+        UpdateStep::Installing,
+    ];
+    let failures = [
+        UpdateFailure::TxEnabled,
+        UpdateFailure::Transmitting,
+        UpdateFailure::Tuning,
+        UpdateFailure::TestPtt,
+        UpdateFailure::Qso,
+        UpdateFailure::Lotw,
+        UpdateFailure::Download,
+        UpdateFailure::Mismatch,
+        UpdateFailure::Disk,
+        UpdateFailure::Launch,
+    ];
+    let with = |step: Option<UpdateStep>, failed: Option<UpdateFailure>| UpdateStatus {
+        step,
+        failed,
+        ..out(Way::Install)
+    };
+    for lang in Lang::ALL {
+        let (mut h, _) = window(lang, &[EngineEvent::Update(out(Way::Install))]);
+        h.run();
+        h.get_by_role(Role::Link).click();
+        h.run();
+        let plain = texts(&h);
+        let mut said = BTreeSet::new();
+        let mut states: Vec<_> = steps.iter().map(|s| with(Some(*s), None)).collect();
+        states.extend(failures.iter().map(|f| with(None, Some(*f))));
+        for state in &states {
+            h.state_mut().apply(&EngineEvent::Update(state.clone()));
+            h.run();
+            // The clock and the second of the period move by themselves: they have no letter.
+            let now = texts(&h);
+            let new = now
+                .difference(&plain)
+                .filter(|t| t.chars().any(char::is_alphabetic));
+            let new: Vec<String> = new.cloned().collect();
+            let [sentence] = new.as_slice() else {
+                panic!("{lang:?} {state:?}: {new:?}");
+            };
+            assert!(
+                sentence.chars().count() > 8,
+                "{lang:?} {state:?}: {sentence}"
+            );
+            said.insert(sentence.clone());
+        }
+        assert_eq!(said.len(), states.len(), "{lang:?}: one each, {said:?}");
+    }
+
+    let (mut h, sent) = window(Lang::En, &[EngineEvent::Update(out(Way::Install))]);
+    h.run();
+    h.get_by_label("Version 9.0.0 is out").click();
+    h.run();
+    let disabled =
+        |h: &Harness<'_, Station>, name: &str| h.get_by_label(name).accesskit_node().is_disabled();
+    let update = |h: &Harness<'_, Station>| {
+        let button = h.get(by().label("Update").role(Role::Button));
+        button.accesskit_node().is_disabled()
+    };
+    assert!(!update(&h) && !disabled(&h, "Skip this version"));
+    for (step, said) in [
+        (steps[0], "Downloading: 1.5 of 23.5 MB"),
+        (steps[1], "Checking what was downloaded…"),
+        (
+            steps[2],
+            "The installer is running. FT Station closes and starts again.",
+        ),
+    ] {
+        h.state_mut()
+            .apply(&EngineEvent::Update(with(Some(step), None)));
+        h.run();
+        h.get_by_label(said);
+        assert!(update(&h) && disabled(&h, "Skip this version"), "{step:?}");
+    }
+    for (failure, said) in [
+        (
+            UpdateFailure::TxEnabled,
+            "Not updated: \"Enable Tx\" is on. Switch it off first.",
+        ),
+        (
+            UpdateFailure::Tuning,
+            "Not updated: \"Tune\" is on. Switch it off first.",
+        ),
+        (
+            UpdateFailure::TestPtt,
+            "Not updated: \"Test PTT\" is on. Switch it off first.",
+        ),
+        (
+            UpdateFailure::Transmitting,
+            "Not updated: the station is transmitting.",
+        ),
+        (
+            UpdateFailure::Qso,
+            "Not updated: a QSO is in progress and is not in the log yet.",
+        ),
+        (
+            UpdateFailure::Lotw,
+            "Not updated: a request to LoTW is in work.",
+        ),
+        (
+            UpdateFailure::Download,
+            "The installer could not be downloaded.",
+        ),
+        (
+            UpdateFailure::Mismatch,
+            "What was downloaded is not the file of this release. Nothing of it was kept.",
+        ),
+        (
+            UpdateFailure::Disk,
+            "The installer could not be written to the configuration folder.",
+        ),
+        (UpdateFailure::Launch, "The installer could not be started."),
+    ] {
+        h.state_mut()
+            .apply(&EngineEvent::Update(with(None, Some(failure))));
+        h.run();
+        h.get_by_label(said);
+        assert!(!update(&h), "it can be asked for again");
+    }
+    assert_eq!(taken(&sent), [], "the window asked for nothing by itself");
+}
+
+/// The engine says the installer of a newer version runs: the window closes, as by "Exit",
+/// and once.
+#[test]
+fn the_window_closes_when_the_installer_of_a_newer_version_runs() {
+    let closes = |h: &Harness<'_, Station>| {
+        let output = &h.output().viewport_output;
+        let mut commands = output.values().flat_map(|v| &v.commands);
+        commands.any(|c| matches!(c, egui::ViewportCommand::Close))
+    };
+    let (mut h, sent) = window(Lang::En, &[]);
+    h.run();
+    h.step();
+    assert!(!closes(&h));
+    // "Exit" of the menu "File" closes it.
+    h.get_by_label("File").click();
+    h.run();
+    h.get_by_label("Exit").click();
+    h.step();
+    assert!(closes(&h), "Exit");
+    h.run();
+    h.step();
+    assert!(!closes(&h));
+    // And so does the engine's word.
+    h.state_mut().apply(&EngineEvent::Quit);
+    h.step();
+    assert!(closes(&h), "Quit");
+    h.step();
+    assert!(!closes(&h), "once");
+    assert_eq!(taken(&sent), []);
 }
 
 /// "Help" > "About": the program and its version, who made it, their blog and the license. Esc
@@ -4135,6 +4540,51 @@ fn pictures_of_the_window() {
         h.run();
         picture(&mut h, name);
     }
+
+    // "A newer version is out": the status bar's word of it, and the window "Update" for a
+    // copy that updates itself, while its installer comes, and for one that does not, with why
+    // the last update did not happen.
+    let (mut h, _) = window(Lang::En, &events);
+    h.state_mut().apply(&EngineEvent::Update(out(Way::Install)));
+    h.run();
+    picture(&mut h, "update-notice.png");
+    for (lang, name) in [(Lang::En, "update.png"), (Lang::Uk, "update-uk.png")] {
+        let (mut h, _) = window(lang, &events);
+        let coming = UpdateStatus {
+            step: Some(UpdateStep::Downloading {
+                done: 9_000_000,
+                total: 23_456_789,
+            }),
+            ..out(Way::Install)
+        };
+        h.state_mut().apply(&EngineEvent::Update(coming));
+        h.run();
+        h.get_by_role(Role::Link).click();
+        h.run();
+        picture(&mut h, name);
+    }
+    for (lang, name) in [
+        (Lang::En, "update-by-hand.png"),
+        (Lang::Uk, "update-by-hand-uk.png"),
+    ] {
+        let (mut h, _) = window(lang, &events);
+        h.state_mut()
+            .apply(&EngineEvent::Update(out(Way::Unpacked)));
+        h.run();
+        h.get_by_role(Role::Link).click();
+        h.run();
+        picture(&mut h, name);
+    }
+    let (mut h, _) = window(Lang::En, &events);
+    let refused = UpdateStatus {
+        failed: Some(UpdateFailure::TxEnabled),
+        ..out(Way::Install)
+    };
+    h.state_mut().apply(&EngineEvent::Update(refused));
+    h.run();
+    h.get_by_role(Role::Link).click();
+    h.run();
+    picture(&mut h, "update-refused.png");
 }
 
 /// The menu "Decode": the depth, and FT8's "Enable AP", on from the start, which FT4 has not.
@@ -4693,6 +5143,28 @@ fn lotw_question_driven() -> Vec<EngineCommand> {
             ]
         );
     }
+
+    // Over "Update", whichever of the two came first: Esc answers the question and leaves
+    // "Update" open, and the next one closes that.
+    let (mut h, sent) = window(Lang::En, &[EngineEvent::Update(out(Way::Install))]);
+    h.run();
+    h.get_by_label("Version 9.0.0 is out").click();
+    h.run();
+    h.state_mut().apply(&asking(lotw_question()));
+    h.run();
+    h.key_press(Key::Escape);
+    h.run();
+    assert_eq!(
+        taken(&sent),
+        [EngineCommand::LotwAnswer(reply(Answer::Cancel))]
+    );
+    h.state_mut().apply(&EngineEvent::Lotw(lotw_found()));
+    h.run();
+    h.get_by_label("Skip this version");
+    h.key_press(Key::Escape);
+    h.run();
+    assert!(h.query_by_label("Skip this version").is_none());
+    assert_eq!(taken(&sent), []);
 
     // In the test mode nothing will be sent, and no button says "Send".
     let mut test = lotw_question();

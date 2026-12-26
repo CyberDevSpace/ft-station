@@ -405,6 +405,9 @@ dl.form dd { margin: 0; }
 #st-wd.warn { background: #ffcf66; color: #111; }
 #st-rig.error, .indicator.error { color: var(--error); }
 .indicator.warning { color: var(--warning); }
+/* "A newer version is out": a word that opens what is behind it. */
+#st-update { background: none; color: var(--accent); }
+#st-update.warning { color: var(--warning); }
 /* "Last Tx" is cut short, its whole in its tip, before the period's bar would go down a line. */
 #st-last { flex: 1 1 0; min-width: 0; max-width: max-content; overflow: hidden; text-overflow: ellipsis; }
 /* The last word on the right, by the period. */
@@ -502,6 +505,19 @@ dialog#browse-dialog { width: min(640px, 95vw); }
 dialog#about-dialog { min-width: 340px; max-width: min(420px, 95vw); }
 .about-author { display: flex; align-items: center; gap: 14px; margin: 10px 0; }
 .about-call { font-size: 20px; font-weight: bold; }
+/* "Update": what is new as its author wrote it, line for line. */
+dialog#update-dialog { width: min(540px, 95vw); }
+#update-dialog p { margin: 6px 0; }
+#update-notes {
+  margin: 4px 0 8px; padding: 6px 8px; max-height: 220px; overflow: auto;
+  white-space: pre-wrap; overflow-wrap: anywhere; font: inherit;
+  background: var(--panel2); border: 1px solid var(--line); border-radius: 4px;
+}
+.update-links { display: flex; flex-direction: column; align-items: start; gap: 4px; }
+#update-dialog a { color: var(--new-square); }
+#update-progress { width: 100%; height: 6px; }
+#update-failed { color: var(--warning); }
+#update-dialog button:disabled { opacity: var(--disabled); cursor: default; }
 /* "Log QSO": a name, and its field beside it. */
 .log-fields { display: grid; grid-template-columns: max-content auto; gap: 4px 10px; align-items: center; }
 .log-fields > label { color: var(--dim); }

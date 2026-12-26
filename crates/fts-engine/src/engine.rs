@@ -24,6 +24,7 @@ use fts_core::message::{
     Exchange, Message, UNRESOLVED, base_call, on_air, report_text, same_station,
 };
 use fts_core::qso::{self, Action, Command, Contact, Event, Heard, QsoStateMachine};
+use fts_core::release::{Build, Manifest};
 use fts_core::slots;
 use mfsk_core::encoder::{EncodeError, EncodeOptions, Encoded, TxAudio, encode_with};
 use serde::{Deserialize, Serialize};
@@ -47,6 +48,7 @@ use crate::site::{self, SiteServer};
 use crate::sntp;
 use crate::time::{now_ms, now_s};
 use crate::udp;
+use crate::update;
 use fts_decode::QsoProgress;
 
 /// The program, as it names itself to other programs.
@@ -95,6 +97,10 @@ pub struct Options {
     /// What the program's surroundings decide about LoTW ([`LotwOptions::of_this_computer`] for
     /// the programs). The default offers LoTW to no page.
     pub lotw: LotwOptions,
+    /// What the program is and where its releases are, for "a newer version is out": the
+    /// programs give [`update::Updates::of`], which reads it from where and how they were
+    /// started. Without it, as in tests, no release is ever asked for.
+    pub updates: Option<update::Updates>,
 }
 
 /// The engine, running on its own thread until dropped.
@@ -193,12 +199,14 @@ impl Engine {
         let fallbacks = options.cty_fallbacks;
         let speaker = options.speaker;
         let lotw = options.lotw;
+        let updates = options.updates;
         let thread = std::thread::Builder::new()
             .name("engine".into())
             .spawn(move || {
                 let mut state = State::new(dir, inputs, events, fallbacks);
                 state.speaker = speaker;
                 state.lotw_options(lotw);
+                state.updates = updates;
                 state.run(in_rx);
             })?;
         Ok((
@@ -284,6 +292,12 @@ enum Input {
     LotwAsked(site::Asked),
     /// What a thread of LoTW found or did.
     Lotw(crate::lotw::Told),
+    /// The newest release, as its manifest told of it, or that none was read.
+    Release(Option<Box<Manifest>>),
+    /// How fetching the installer of the newer version goes.
+    Fetch(update::Fetch),
+    /// The installer fetched and found to be the release's, or why there is none.
+    Fetched(Result<PathBuf, UpdateFailure>),
 }
 
 struct Events {
@@ -549,6 +563,9 @@ struct State {
     wspr_warned: u64,
     rig: Option<RigThread>,
     rig_status: RigStatus,
+    /// "Test PTT" put PTT on, and nothing has put it off since. Kept beside
+    /// [`RigStatus::ptt`], which says so only once the transceiver has been told.
+    test_ptt: bool,
     /// The transceiver thread now running, counted from the program's start.
     rig_number: u64,
     /// "Test CAT": settings not kept yet, the transceiver runs with in place of the settings' own.
@@ -560,6 +577,22 @@ struct State {
     hamlib_update: Option<hamlib_update::Installed>,
     hamlib_downloading: bool,
     hamlib_update_error: Option<String>,
+    /// "A newer version is out": what the program is and where its releases are
+    /// ([`Options::updates`]). Without it nothing is asked for.
+    updates: Option<update::Updates>,
+    /// When the newest release is asked for next, by the program's clock, ms; never while
+    /// "check for updates" is off.
+    update_due: Option<f64>,
+    /// The newest release is being asked for: by the operator ("check now"), or by the program
+    /// itself.
+    update_asked: Option<bool>,
+    /// The newest release read: an update takes its installer from it.
+    release: Option<Manifest>,
+    update_status: UpdateStatus,
+    /// What the interfaces were last told of it.
+    update_told: UpdateStatus,
+    /// What starts the installer: [`update::launch`], and in a test what stands for it.
+    launch: fn(&Path, Build) -> io::Result<()>,
     udp: Option<Udp>,
     next_heartbeat: f64,
     psk: Option<Psk>,
@@ -889,12 +922,20 @@ impl State {
             wspr_warned: 0,
             rig: None,
             rig_status: RigStatus::default(),
+            test_ptt: false,
             rig_number: 0,
             rig_test: None,
             hamlib: None,
             hamlib_update,
             hamlib_downloading: false,
             hamlib_update_error: None,
+            updates: None,
+            update_due: None,
+            update_asked: None,
+            release: None,
+            update_status: UpdateStatus::default(),
+            update_told: UpdateStatus::default(),
+            launch: update::launch,
             udp: None,
             next_heartbeat: 0.0,
             psk: None,
@@ -974,6 +1015,9 @@ impl State {
         self.start_site();
         self.lotw_start();
         self.qso_status();
+        // The installer an update left: it has done its work, or never ran.
+        update::clear(&self.dir.join(update::FOLDER));
+        self.schedule_updates();
     }
 
     fn shutdown(&mut self) {
@@ -1121,6 +1165,9 @@ impl State {
     fn tick(&mut self, now: f64) {
         self.wspr_guard();
         self.watch_clock();
+        if self.update_due.is_some_and(|due| now >= due) {
+            self.ask_for_release(false);
+        }
         if self.ptt_on()
             && let Some(sound) = &mut self.sound
         {
@@ -1273,6 +1320,13 @@ impl State {
                 self.hamlib_update_error = done.err();
                 self.list_rigs();
             }
+            Input::Release(release) => {
+                if let Some(said) = self.update_asked.take() {
+                    self.release_read(release.map(|r| *r), said);
+                }
+            }
+            Input::Fetch(how) => self.update_fetching(how),
+            Input::Fetched(fetched) => self.update_fetched(fetched),
             Input::PlaybackEnd(source) => {
                 if source == self.source_id {
                     self.stop_source();
@@ -1295,6 +1349,8 @@ impl State {
                     s.tx_hz = self.settings.tx_hz;
                     s.hold_tx = self.settings.hold_tx;
                 }
+                // The notice the operator closed is not the settings window's to bring back.
+                s.update.dismissed = self.settings.update.dismissed.clone();
                 self.apply_settings(s);
                 if tested && same_rig {
                     self.start_rig();
@@ -1309,6 +1365,9 @@ impl State {
             EngineCommand::ListRigs => self.list_rigs(),
             EngineCommand::UpdateHamlib => self.update_hamlib(),
             EngineCommand::RevertHamlibUpdate => self.revert_hamlib_update(),
+            EngineCommand::CheckUpdate => self.ask_for_release(true),
+            EngineCommand::DismissUpdate => self.dismiss_update(),
+            EngineCommand::InstallUpdate => self.install_update(),
             EngineCommand::TestCat(rig) => {
                 // `None` with no test running changes nothing.
                 if rig.is_some() || self.rig_test.is_some() {
@@ -1316,12 +1375,16 @@ impl State {
                     self.start_rig();
                 }
             }
-            // Not over the PTT of a transmission or of Tune: those end by their own way.
+            // Not over the PTT of a transmission or of Tune: those end by their own way. And not
+            // on once the installer of a newer version runs.
             EngineCommand::TestPtt(on) => {
+                let refused = on && self.installing();
                 if !self.keyed()
+                    && !refused
                     && let Some(rig) = &self.rig
                 {
                     rig.ptt(on);
+                    self.test_ptt = on;
                 }
             }
             EngineCommand::ListDevices => {
@@ -1709,6 +1772,9 @@ impl State {
         }
         if old.clock != s.clock {
             self.start_clock();
+        }
+        if old.update.check != s.update.check {
+            self.schedule_updates();
         }
         if old.qrz_user != s.qrz_user {
             self.qrz.credentials(&s.qrz_user, &self.qrz_password);
@@ -3469,6 +3535,13 @@ impl State {
     }
 
     fn transmit(&mut self, period: i64, text: String) {
+        // The installer of a newer version runs and the program is about to end: no message
+        // goes out that its end would cut, whoever asked for it. "Enable Tx" goes off.
+        if self.installing() {
+            self.stop();
+            self.qso_status();
+            return;
+        }
         // The automaton has no partner of an excluded country; a text of the operator's own can
         // still name one, and it does not go out. "Enable Tx" goes off, as at the WSPR guard
         // band.
@@ -3639,6 +3712,7 @@ impl State {
         }
         self.end_tx();
         self.end_tune();
+        self.test_ptt = false;
         // PTT went off above: nothing is held past a halt.
         if self.ptt_tail.take().is_some() {
             self.update_split();
@@ -3649,6 +3723,10 @@ impl State {
     /// so the sound card is open and recordings stop; PTT goes on, and the tone follows as a
     /// transmission's audio follows its PTT.
     fn tune(&mut self) {
+        // Nor does Tune begin once the installer of a newer version runs.
+        if self.installing() {
+            return;
+        }
         if self.tune.is_some() {
             return;
         }
@@ -4041,6 +4119,7 @@ impl State {
         self.rig = None;
         self.rig_number += 1;
         self.rig_status = RigStatus::default();
+        self.test_ptt = false;
         self.events.send(EngineEvent::Rig(RigStatus::default()));
         self.split_sent = None;
         let settings = self
@@ -4191,6 +4270,237 @@ impl State {
         self.list_rigs();
     }
 
+    /// "Check for updates" as the settings have it: the newest release is asked for shortly and
+    /// then once a day, or not at all. Nor is it while the program has not said what it is
+    /// ([`Options::updates`]).
+    fn schedule_updates(&mut self) {
+        let asks = self.updates.is_some() && self.settings.update.check;
+        self.update_due = asks.then_some(self.now_ms() + update::FIRST_MS);
+    }
+
+    /// Ask for the newest release, in a thread of its own: what it reads comes back as
+    /// [`Input::Release`]. `said` is the operator's "check now": they are told how it goes.
+    fn ask_for_release(&mut self, said: bool) {
+        let Some(updates) = self.updates.clone() else {
+            return;
+        };
+        // The answer says when the next question is.
+        self.update_due = None;
+        // One question at a time: the one under way answers the operator too.
+        if let Some(asked) = &mut self.update_asked {
+            *asked |= said;
+        } else {
+            let tx = self.inputs.clone();
+            let thread = std::thread::Builder::new()
+                .name("update-check".into())
+                .spawn(move || {
+                    let release = update::newest(&updates).map(Box::new);
+                    let _ = tx.send(Input::Release(release));
+                });
+            if thread.is_err() {
+                self.release_read(None, said);
+                return;
+            }
+            self.update_asked = Some(said);
+        }
+        if said {
+            self.update_status.check = UpdateCheck::Asking;
+            self.tell_update();
+        }
+    }
+
+    /// The newest release has been read, or no answer came that reads as one. No answer is
+    /// silence and another question in an hour; a release no newer than this copy is silence
+    /// and another question in a day. Only the operator who asked is told of either.
+    fn release_read(&mut self, release: Option<Manifest>, said: bool) {
+        let check = self.settings.update.check;
+        let Some(release) = release else {
+            self.update_due = check.then_some(self.now_ms() + update::AGAIN_MS);
+            if said {
+                self.update_status.check = UpdateCheck::NoAnswer;
+                self.tell_update();
+            }
+            return;
+        };
+        self.update_due = check.then_some(self.now_ms() + update::EVERY_MS);
+        // "Check now" brings back the notice the operator closed.
+        if said && !self.settings.update.dismissed.is_empty() {
+            self.change(|s| s.update.dismissed.clear());
+        }
+        let newer = release.news_for(crate::VERSION, "");
+        let news = release.news_for(crate::VERSION, &self.settings.update.dismissed);
+        let offer = news.then(|| self.update_offer(&release)).flatten();
+        // Who asked is told that theirs is the newest; the program's own question says nothing.
+        let asked = self.update_status.check != UpdateCheck::Idle;
+        self.update_status.check = if asked && !newer {
+            UpdateCheck::Newest
+        } else {
+            UpdateCheck::Idle
+        };
+        if offer != self.update_status.available {
+            self.update_status.failed = None;
+        }
+        self.update_status.available = offer;
+        self.release = Some(release);
+        self.tell_update();
+    }
+
+    /// What this copy is told of the newer `release`: what it can do about it, and with which
+    /// of its files. Where the file is fetched from is built from its name.
+    fn update_offer(&self, release: &Manifest) -> Option<UpdateOffer> {
+        let updates = self.updates.as_ref()?;
+        let (way, file) = updates.offer(release);
+        Some(UpdateOffer {
+            version: release.version(),
+            notes: release.notes().clone(),
+            way,
+            file: file.map(|f| UpdateFile {
+                name: f.name().to_string(),
+                address: release.address(&updates.releases, f),
+                size: f.size(),
+            }),
+            page: release.page(&updates.releases),
+        })
+    }
+
+    /// The operator closed the notice of the newer version: it is not announced again.
+    fn dismiss_update(&mut self) {
+        // Not under the update to that very version.
+        if self.update_status.step.is_some() {
+            return;
+        }
+        let Some(offer) = self.update_status.available.take() else {
+            return;
+        };
+        self.update_status.failed = None;
+        self.change(|s| s.update.dismissed = offer.version);
+        self.tell_update();
+    }
+
+    /// "Update": the installer of the newer version is fetched in a thread of its own, which
+    /// says how it goes ([`Input::Fetch`]) and how it went ([`Input::Fetched`]). Only the
+    /// version the operator is told of, only where this copy can update itself, and one at a
+    /// time. The address is the one built for the release's own file.
+    fn install_update(&mut self) {
+        if self.update_status.available.is_none() || self.update_status.step.is_some() {
+            return;
+        }
+        let (Some(updates), Some(release)) = (&self.updates, &self.release) else {
+            return;
+        };
+        let (Way::Install, Some(file)) = updates.offer(release) else {
+            return;
+        };
+        let url = release.address(&updates.releases, file);
+        let proxy = updates.proxy.clone();
+        let (size, sum) = (file.size(), file.sha256().to_string());
+        if let Some(why) = self.holds_update() {
+            self.update_status.failed = Some(why);
+            self.tell_update();
+            return;
+        }
+        let folder = self.dir.join(update::FOLDER);
+        let tx = self.inputs.clone();
+        let thread = std::thread::Builder::new()
+            .name("update-fetch".into())
+            .spawn(move || {
+                let told = |how| {
+                    let _ = tx.send(Input::Fetch(how));
+                };
+                let fetched = update::fetch(&url, proxy.as_ref(), size, &sum, &folder, told);
+                let _ = tx.send(Input::Fetched(fetched));
+            });
+        match thread {
+            Ok(_) => {
+                let (done, total) = (0, size);
+                self.update_status.step = Some(UpdateStep::Downloading { done, total });
+                self.update_status.failed = None;
+            }
+            Err(_) => self.update_status.failed = Some(UpdateFailure::Download),
+        }
+        self.tell_update();
+    }
+
+    /// How far the fetch of the installer has got.
+    fn update_fetching(&mut self, how: update::Fetch) {
+        let Some(UpdateStep::Downloading { total, .. }) = self.update_status.step else {
+            return;
+        };
+        self.update_status.step = Some(match how {
+            update::Fetch::Got(done) => UpdateStep::Downloading { done, total },
+            update::Fetch::Checking => UpdateStep::Verifying,
+        });
+        self.tell_update();
+    }
+
+    /// The installer has been fetched and is the release's, or there is none. One there is, is
+    /// started, unless something is in its way now that was not when the operator asked. Then
+    /// the application is told to close ([`EngineEvent::Quit`]), which stops the engine and
+    /// releases PTT as closing the program always does: the engine does not end the program.
+    fn update_fetched(&mut self, fetched: Result<PathBuf, UpdateFailure>) {
+        let program = self.updates.as_ref().and_then(|u| u.program);
+        let Some(build) = program.map(|p| p.build) else {
+            return;
+        };
+        let started = fetched.and_then(|installer| match self.holds_update() {
+            Some(why) => Err(why),
+            None => (self.launch)(&installer, build).map_err(|_| UpdateFailure::Launch),
+        });
+        match started {
+            Ok(()) => {
+                self.update_status.step = Some(UpdateStep::Installing);
+                self.tell_update();
+                self.events.send(EngineEvent::Quit);
+            }
+            Err(why) => {
+                // What was fetched is not kept: nothing is left to start later.
+                update::clear(&self.dir.join(update::FOLDER));
+                self.update_status.step = None;
+                self.update_status.failed = Some(why);
+                self.tell_update();
+            }
+        }
+    }
+
+    /// The installer of a newer version has been started and the program is about to end
+    /// ([`EngineEvent::Quit`]). From then on nothing begins a transmission: not a message
+    /// ([`State::transmit`]), not Tune, not "Test PTT". Rule 5: the installer closes the program
+    /// whenever it gets to it, and a transmission begun in that moment would be cut by it.
+    fn installing(&self) -> bool {
+        self.update_status.step == Some(UpdateStep::Installing)
+    }
+
+    /// What an update would interrupt, if anything: it ends the program. The one place that is
+    /// asked, when the operator says "Update" and again before the installer is started.
+    /// Rule 5 comes first: the transmitter is the operator's, and a QSO is not cut.
+    fn holds_update(&self) -> Option<UpdateFailure> {
+        let in_qso = |p: &qso::Partner| !p.logged && (p.rst_sent.is_some() || p.rst_rcvd.is_some());
+        if self.tune.is_some() {
+            Some(UpdateFailure::Tuning)
+        } else if self.tx.is_some() || self.ptt_tail.is_some() {
+            Some(UpdateFailure::Transmitting)
+        } else if self.qso.tx_enabled() {
+            Some(UpdateFailure::TxEnabled)
+        } else if self.test_ptt {
+            Some(UpdateFailure::TestPtt)
+        } else if self.qso.partner().is_some_and(in_qso) {
+            Some(UpdateFailure::Qso)
+        } else if self.lotw_running() {
+            Some(UpdateFailure::Lotw)
+        } else {
+            None
+        }
+    }
+
+    /// Tell the interfaces of "a newer version is out", if there is something new to tell.
+    fn tell_update(&mut self) {
+        if self.update_status != self.update_told {
+            self.update_told = self.update_status.clone();
+            self.events
+                .send(EngineEvent::Update(self.update_status.clone()));
+        }
+    }
+
     /// The transceiver's state, told after `done` of the requests sent to it were carried out.
     fn rig_changed(&mut self, status: RigStatus, done: u64) {
         let dial = status.dial_hz;
@@ -4212,6 +4522,11 @@ impl State {
             .unwrap_or(&self.settings.rig)
             .halt_swr;
         let high = swr(&status).filter(|_| halt_swr && swr(&self.rig_status).is_none());
+        // PTT that is off with all it was asked for carried out is off: a transmission since
+        // has ended with it, or CAT failed.
+        if !status.ptt && self.rig.as_ref().is_some_and(|r| r.sent() == done) {
+            self.test_ptt = false;
+        }
         self.rig_status = status.clone();
         if failed && self.keyed() {
             self.operator(Command::Stop);
@@ -4760,6 +5075,7 @@ mod tests {
     use super::*;
     use crate::settings::FreeFreq;
     use crate::tests::temp_dir;
+    use crate::update::tests::{Releases, manifest};
     use fts_core::qso::ModeSwitch;
 
     /// A sound card that stops, or gives nothing but zeros, is told of once, five seconds on; and
@@ -9664,5 +9980,887 @@ United States:            05:  08:  NA:   37.60:    91.87:     5.0:  K:
         hound(&mut state, true);
         assert_eq!(warned(&ev_rx), 0, "once");
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    thread_local! {
+        /// The installers a test's engine would have started.
+        static STARTED: std::cell::RefCell<Vec<(PathBuf, Build)>> =
+            const { std::cell::RefCell::new(Vec::new()) };
+        /// Whether an installer starts, for the test of this thread.
+        static STARTS: std::cell::Cell<bool> = const { std::cell::Cell::new(true) };
+    }
+
+    /// In place of [`update::launch`]: nothing is started, and what would have been is kept;
+    /// or, once a test has said so, the installer does not start.
+    fn start(installer: &Path, build: Build) -> io::Result<()> {
+        if !STARTS.get() {
+            return Err(io::Error::other("it does not start"));
+        }
+        STARTED.with_borrow_mut(|s| s.push((installer.to_path_buf(), build)));
+        Ok(())
+    }
+
+    fn started() -> Vec<(PathBuf, Build)> {
+        STARTED.with_borrow(Clone::clone)
+    }
+
+    /// The copy the installer put on a Windows computer, started from its shortcut: the one
+    /// that updates itself.
+    const INSTALLED: update::Program = update::Program {
+        build: Build::Desktop,
+        os: update::Os::Windows,
+        arch: update::Arch::X86_64,
+        installed: true,
+        arguments: false,
+    };
+
+    /// The installer's name in the stand-in release.
+    const SETUP: &str = "ft-station-windows-x86_64-setup.exe";
+
+    /// An engine of UR3PKI over `dir`, which keeps what settings it has: the copy `program`,
+    /// asking `releases` for the newest release. With it, what its threads send it and its
+    /// events. It starts no installer: [`started`] has what it would have.
+    fn updating(
+        dir: &Path,
+        releases: &Releases,
+        program: impl Into<Option<update::Program>>,
+    ) -> (State, mpsc::Receiver<Input>, mpsc::Receiver<EngineEvent>) {
+        let s = Settings {
+            my_call: "UR3PKI".into(),
+            my_grid: "KN29".into(),
+            ..settings::load(dir).settings
+        };
+        settings::save(dir, &s, "").unwrap();
+        let (tx, rx) = mpsc::channel();
+        let (ev_tx, ev_rx) = mpsc::channel();
+        let events = Events {
+            tx: ev_tx,
+            spectrum: Arc::default(),
+        };
+        let mut state = State::new(dir.to_path_buf(), tx, events, Vec::new());
+        state.updates = Some(releases.updates(program));
+        state.launch = start;
+        state.schedule_updates();
+        (state, rx, ev_rx)
+    }
+
+    /// Hand the engine what its threads send it, until `done`.
+    fn pump(state: &mut State, rx: &mpsc::Receiver<Input>, done: impl Fn(&State) -> bool) {
+        while !done(state) {
+            let input = rx.recv_timeout(Duration::from_secs(30));
+            state.input(input.expect("the engine's thread answers"));
+        }
+    }
+
+    /// The question about the newest release has its answer.
+    fn answered(state: &State) -> bool {
+        state.update_asked.is_none()
+    }
+
+    /// The fetch of the installer is over, one way or the other.
+    fn fetched(state: &State) -> bool {
+        use UpdateStep::{Downloading, Verifying};
+        !matches!(
+            state.update_status.step,
+            Some(Downloading { .. } | Verifying)
+        )
+    }
+
+    /// What the interfaces were told about updates since the last look, in its order.
+    fn told(ev_rx: &mpsc::Receiver<EngineEvent>) -> Vec<EngineEvent> {
+        let about = |e: &EngineEvent| matches!(e, EngineEvent::Update(_) | EngineEvent::Quit);
+        ev_rx.try_iter().filter(about).collect()
+    }
+
+    /// The status last told, of those.
+    fn last(told: &[EngineEvent]) -> &UpdateStatus {
+        let mut statuses = told.iter().filter_map(|e| match e {
+            EngineEvent::Update(u) => Some(u),
+            _ => None,
+        });
+        statuses.next_back().expect("a status was told")
+    }
+
+    /// A version `ahead` of this copy's.
+    fn newer(ahead: u32) -> String {
+        let major = crate::VERSION.split('.').next().unwrap();
+        format!("{}.0.0", major.parse::<u32>().unwrap() + ahead)
+    }
+
+    /// The moment the engine set for something is about `ms` from now.
+    fn about(at: Option<f64>, ms: f64) -> bool {
+        at.is_some_and(|at| (at - now_ms() - ms).abs() < 5000.0)
+    }
+
+    /// Shortly after its start, and then once a day, the engine asks for the newest release.
+    /// One no newer than this copy is silence; a newer one is told once, with what this copy
+    /// can do about it.
+    #[test]
+    fn a_newer_version_is_told_and_the_same_or_an_older_one_is_not() {
+        let dir = temp_dir("engine-update-news");
+        let releases = Releases::start();
+        let installer = b"the installer";
+        releases.publish(&manifest(crate::VERSION, installer));
+        let (mut state, rx, ev_rx) = updating(&dir, &releases, INSTALLED);
+        assert!(about(state.update_due, update::FIRST_MS));
+        let first = state.update_due.unwrap();
+        state.tick(first - 1.0);
+        assert_eq!(state.update_asked, None, "not before its time");
+        state.tick(first);
+        assert_eq!(state.update_asked, Some(false));
+        assert_eq!(state.update_due, None, "its answer says when the next is");
+        // One question at a time.
+        state.tick(first + 1.0);
+        pump(&mut state, &rx, answered);
+        assert_eq!(
+            releases.asked(),
+            ["GET /latest/download/manifest.json HTTP/1.1"]
+        );
+        assert_eq!(told(&ev_rx), [], "the same version");
+        // A day later, an older one.
+        releases.publish(&manifest("0.0.0", installer));
+        assert!(about(state.update_due, 86_400_000.0), "a day, ms");
+        let next = state.update_due.unwrap();
+        state.tick(next - 1.0);
+        assert_eq!(state.update_asked, None, "not before its time");
+        state.tick(next);
+        pump(&mut state, &rx, answered);
+        assert_eq!(releases.asked().len(), 2);
+        assert_eq!(told(&ev_rx), [], "an older version");
+        // And a newer one.
+        let version = newer(1);
+        releases.publish(&manifest(&version, installer));
+        state.tick(state.update_due.unwrap());
+        pump(&mut state, &rx, answered);
+        let status = UpdateStatus {
+            available: Some(UpdateOffer {
+                version: version.clone(),
+                notes: Notes {
+                    en: "What is new.".into(),
+                    uk: "Що нового.".into(),
+                },
+                way: Way::Install,
+                file: Some(UpdateFile {
+                    name: SETUP.into(),
+                    address: format!("{}/download/v{version}/{SETUP}", releases.address),
+                    size: installer.len() as u64,
+                }),
+                page: format!("{}/tag/v{version}", releases.address),
+            }),
+            ..UpdateStatus::default()
+        };
+        assert_eq!(told(&ev_rx), [EngineEvent::Update(status)]);
+        // The same release a day later is not told again.
+        assert!(about(state.update_due, update::EVERY_MS));
+        state.tick(state.update_due.unwrap());
+        pump(&mut state, &rx, answered);
+        assert_eq!(told(&ev_rx), []);
+        assert_eq!(releases.asked().len(), 4);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    /// A manifest that does not come, or does not read, is silence and another question an
+    /// hour later. Only the operator who said "check now" is told that there was no answer.
+    #[test]
+    fn no_answer_about_the_newest_release_is_silence() {
+        let dir = temp_dir("engine-update-silence");
+        let releases = Releases::start();
+        let (mut state, rx, ev_rx) = updating(&dir, &releases, INSTALLED);
+        // Nothing is there, then something that is no manifest, then one with no version.
+        let bodies: [Option<&[u8]>; 3] = [
+            None,
+            Some(b"<html>try later</html>"),
+            Some(br#"{"version": "the newest", "files": []}"#),
+        ];
+        for (n, body) in bodies.into_iter().enumerate() {
+            if let Some(body) = body {
+                releases.put("/latest/download/manifest.json", body);
+            }
+            state.tick(state.update_due.unwrap());
+            pump(&mut state, &rx, answered);
+            assert_eq!(told(&ev_rx), [], "{n}");
+            assert!(about(state.update_due, update::AGAIN_MS), "{n}");
+        }
+        assert_eq!(releases.asked().len(), 3);
+        let status = |check| {
+            EngineEvent::Update(UpdateStatus {
+                check,
+                ..UpdateStatus::default()
+            })
+        };
+        state.command(EngineCommand::CheckUpdate);
+        assert_eq!(told(&ev_rx), [status(UpdateCheck::Asking)]);
+        pump(&mut state, &rx, answered);
+        assert_eq!(told(&ev_rx), [status(UpdateCheck::NoAnswer)]);
+        assert!(about(state.update_due, update::AGAIN_MS));
+        // The release that reads an hour later is told, and "no answer" is over.
+        releases.publish(&manifest(&newer(1), b"the installer"));
+        state.tick(state.update_due.unwrap());
+        pump(&mut state, &rx, answered);
+        let said = told(&ev_rx);
+        assert_eq!(said.len(), 1, "{said:?}");
+        assert_eq!(last(&said).check, UpdateCheck::Idle);
+        let version = last(&said).available.as_ref().map(|o| o.version.clone());
+        assert_eq!(version, Some(newer(1)));
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    /// "Check now" asks at once, whatever "check for updates" says, and the operator is told
+    /// how it went: no answer, theirs is the newest, or the newer one.
+    #[test]
+    fn check_now_asks_at_once_and_says_how_it_went() {
+        let dir = temp_dir("engine-update-now");
+        let mut off = Settings::default();
+        off.update.check = false;
+        settings::save(&dir, &off, "").unwrap();
+        let releases = Releases::start();
+        let (mut state, rx, ev_rx) = updating(&dir, &releases, INSTALLED);
+        let status = |check| {
+            EngineEvent::Update(UpdateStatus {
+                check,
+                ..UpdateStatus::default()
+            })
+        };
+        state.command(EngineCommand::CheckUpdate);
+        // Said again before the answer, it is one question.
+        state.command(EngineCommand::CheckUpdate);
+        assert_eq!(told(&ev_rx), [status(UpdateCheck::Asking)]);
+        pump(&mut state, &rx, answered);
+        assert_eq!(told(&ev_rx), [status(UpdateCheck::NoAnswer)]);
+        assert_eq!(releases.asked().len(), 1);
+        assert_eq!(state.update_due, None, "nothing is asked later by itself");
+
+        releases.publish(&manifest(crate::VERSION, b"the installer"));
+        state.command(EngineCommand::CheckUpdate);
+        pump(&mut state, &rx, answered);
+        let newest = [status(UpdateCheck::Asking), status(UpdateCheck::Newest)];
+        assert_eq!(told(&ev_rx), newest);
+        assert_eq!(state.update_due, None, "nor now");
+
+        releases.publish(&manifest(&newer(1), b"the installer"));
+        state.command(EngineCommand::CheckUpdate);
+        pump(&mut state, &rx, answered);
+        let said = told(&ev_rx);
+        assert_eq!(said.len(), 2, "{said:?}");
+        assert_eq!(said[0], status(UpdateCheck::Asking));
+        assert_eq!(last(&said).check, UpdateCheck::Idle);
+        assert!(last(&said).available.is_some());
+        // The program's own question, with the operator's on top of it: one request, and the
+        // operator is answered.
+        let mut on = state.settings.clone();
+        on.update.check = true;
+        state.command(EngineCommand::Settings(Box::new(on)));
+        state.tick(state.update_due.unwrap());
+        assert_eq!(state.update_asked, Some(false));
+        releases.publish(&manifest(crate::VERSION, b"the installer"));
+        state.command(EngineCommand::CheckUpdate);
+        assert_eq!(state.update_asked, Some(true));
+        pump(&mut state, &rx, answered);
+        assert_eq!(releases.asked().len(), 4);
+        let said = told(&ev_rx);
+        assert_eq!(last(&said).check, UpdateCheck::Newest, "{said:?}");
+        assert_eq!(last(&said).available, None, "it is out no more");
+        // Who has asked goes on being told the truth: the program's own question a day later
+        // finds a newer one, and "yours is the newest" is over.
+        releases.publish(&manifest(&newer(1), b"the installer"));
+        state.tick(state.update_due.unwrap());
+        pump(&mut state, &rx, answered);
+        assert_eq!(last(&told(&ev_rx)).check, UpdateCheck::Idle);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    /// With "check for updates" off the engine asks for nothing by itself: from the start, and
+    /// from the moment it is turned off. Nor does an engine nobody told what it is, whatever
+    /// it is told to do.
+    #[test]
+    fn nothing_is_asked_for_with_check_for_updates_off() {
+        let dir = temp_dir("engine-update-off");
+        let mut off = Settings::default();
+        off.update.check = false;
+        settings::save(&dir, &off, "").unwrap();
+        let releases = Releases::start();
+        releases.publish(&manifest(&newer(1), b"the installer"));
+        let (mut state, rx, ev_rx) = updating(&dir, &releases, INSTALLED);
+        assert_eq!(state.update_due, None);
+        state.tick(now_ms() + 3.0 * update::EVERY_MS);
+        assert_eq!(state.update_asked, None);
+        let check = |state: &mut State, check: bool| {
+            let mut s = state.settings.clone();
+            s.update.check = check;
+            state.command(EngineCommand::Settings(Box::new(s)));
+        };
+        // Turned on, it asks shortly; other settings leave that moment where it is.
+        check(&mut state, true);
+        assert!(about(state.update_due, update::FIRST_MS));
+        let due = state.update_due;
+        let mut s = state.settings.clone();
+        s.rx_hz = 1000;
+        state.command(EngineCommand::Settings(Box::new(s)));
+        assert_eq!(state.update_due, due);
+        // Turned off before that moment, it does not ask.
+        check(&mut state, false);
+        assert_eq!(state.update_due, None);
+        state.tick(now_ms() + 3.0 * update::EVERY_MS);
+        assert_eq!(state.update_asked, None);
+        assert!(releases.asked().is_empty());
+        // Turned off while a question is under way, the answer brings no other question.
+        check(&mut state, true);
+        state.tick(state.update_due.unwrap());
+        assert_eq!(state.update_asked, Some(false));
+        check(&mut state, false);
+        pump(&mut state, &rx, answered);
+        assert_eq!(state.update_due, None);
+        assert_eq!(releases.asked().len(), 1);
+        assert!(last(&told(&ev_rx)).available.is_some());
+
+        // An engine nobody told what it is asks for nothing, and installs nothing.
+        state.updates = None;
+        check(&mut state, true);
+        assert_eq!(state.update_due, None);
+        state.command(EngineCommand::CheckUpdate);
+        assert_eq!(state.update_asked, None);
+        state.command(EngineCommand::InstallUpdate);
+        assert_eq!(told(&ev_rx), []);
+        assert_eq!(releases.asked().len(), 1);
+        assert!(started().is_empty());
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    /// The version whose notice the operator closed is not told of again, in this run or the
+    /// next; a newer one is. "Check now" brings the closed notice back.
+    #[test]
+    fn a_notice_closed_stays_closed_until_a_newer_version() {
+        let dir = temp_dir("engine-update-closed");
+        let releases = Releases::start();
+        releases.publish(&manifest(&newer(1), b"the installer"));
+        let (mut state, rx, ev_rx) = updating(&dir, &releases, INSTALLED);
+        // Nothing is closed while there is no notice.
+        state.command(EngineCommand::DismissUpdate);
+        assert_eq!(state.settings.update.dismissed, "");
+        state.tick(state.update_due.unwrap());
+        pump(&mut state, &rx, answered);
+        assert!(last(&told(&ev_rx)).available.is_some());
+
+        state.command(EngineCommand::DismissUpdate);
+        let closed = [EngineEvent::Update(UpdateStatus::default())];
+        assert_eq!(told(&ev_rx), closed);
+        assert_eq!(settings::load(&dir).settings.update.dismissed, newer(1));
+        // Closed, it is not installed either.
+        state.command(EngineCommand::InstallUpdate);
+        assert_eq!(told(&ev_rx), []);
+        // The settings window knows nothing of it, and does not bring it back.
+        let mut s = state.settings.clone();
+        s.update.dismissed = String::new();
+        s.rx_hz = 1000;
+        state.command(EngineCommand::Settings(Box::new(s)));
+        assert_eq!(state.settings.rx_hz, 1000);
+        assert_eq!(state.settings.update.dismissed, newer(1));
+        // A day later, and after the program is started again.
+        state.tick(state.update_due.unwrap());
+        pump(&mut state, &rx, answered);
+        assert_eq!(told(&ev_rx), []);
+        drop(state);
+        let (mut state, rx, ev_rx) = updating(&dir, &releases, INSTALLED);
+        state.tick(state.update_due.unwrap());
+        pump(&mut state, &rx, answered);
+        assert_eq!(told(&ev_rx), []);
+        assert_eq!(releases.asked().len(), 3);
+        // A newer one speaks.
+        releases.publish(&manifest(&newer(2), b"the installer"));
+        state.tick(state.update_due.unwrap());
+        pump(&mut state, &rx, answered);
+        let version =
+            |told: &[EngineEvent]| last(told).available.as_ref().map(|o| o.version.clone());
+        assert_eq!(version(&told(&ev_rx)), Some(newer(2)));
+        // Closed too, it comes back when the operator asks.
+        state.command(EngineCommand::DismissUpdate);
+        assert_eq!(state.settings.update.dismissed, newer(2));
+        assert_eq!(told(&ev_rx), closed);
+        state.command(EngineCommand::CheckUpdate);
+        pump(&mut state, &rx, answered);
+        let said = told(&ev_rx);
+        assert_eq!(version(&said), Some(newer(2)), "{said:?}");
+        assert_eq!(last(&said).check, UpdateCheck::Idle);
+        assert_eq!(settings::load(&dir).settings.update.dismissed, "");
+        // And stays for the program's own question a day later.
+        state.tick(state.update_due.unwrap());
+        pump(&mut state, &rx, answered);
+        assert_eq!(told(&ev_rx), []);
+        assert!(state.update_status.available.is_some());
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    /// Why an update did not happen is said of the version it was to: it stays while that
+    /// version is the one told of, and goes with a newer one, and with the notice.
+    #[test]
+    fn why_an_update_did_not_happen_goes_with_its_version() {
+        let dir = temp_dir("engine-update-why");
+        let releases = Releases::start();
+        releases.publish(&manifest(&newer(1), b"the installer"));
+        let (mut state, rx, ev_rx) = updating(&dir, &releases, INSTALLED);
+        let check = |state: &mut State| {
+            state.command(EngineCommand::CheckUpdate);
+            pump(state, &rx, answered);
+        };
+        let refuse = |state: &mut State| {
+            state.command(EngineCommand::EnableTx);
+            state.command(EngineCommand::InstallUpdate);
+            state.command(EngineCommand::HaltTx);
+        };
+        let version =
+            |told: &[EngineEvent]| last(told).available.as_ref().map(|o| o.version.clone());
+        let why = Some(UpdateFailure::TxEnabled);
+        state.command(EngineCommand::DxCall("K1ABC".into()));
+        check(&mut state);
+        refuse(&mut state);
+        assert_eq!(last(&told(&ev_rx)).failed, why);
+        // The same release, read again: it is still why.
+        check(&mut state);
+        let said = told(&ev_rx);
+        assert_eq!((version(&said), last(&said).failed), (Some(newer(1)), why));
+        // A newer one is out: nothing was refused of it.
+        releases.publish(&manifest(&newer(2), b"the installer"));
+        check(&mut state);
+        let said = told(&ev_rx);
+        assert_eq!((version(&said), last(&said).failed), (Some(newer(2)), None));
+        // Refused of that one too, and its notice closed: nothing is left to say.
+        refuse(&mut state);
+        assert_eq!(last(&told(&ev_rx)).failed, why);
+        state.command(EngineCommand::DismissUpdate);
+        let closed = [EngineEvent::Update(UpdateStatus::default())];
+        assert_eq!(told(&ev_rx), closed);
+        assert_eq!(releases.asked().len(), 3, "nothing was fetched");
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    /// Rule 5: an update ends the program, so none begins while "Enable Tx" is on, Tune or a
+    /// transmission is under way, PTT is still on, or a QSO is in progress; the refusal says
+    /// which. And none goes on to the installer when one of these began while it was fetched.
+    #[test]
+    fn an_update_is_refused_while_the_station_transmits() {
+        let dir = temp_dir("engine-update-rule-5");
+        let releases = Releases::start();
+        let installer = b"the installer of the release";
+        let version = newer(1);
+        releases.publish(&manifest(&version, installer));
+        releases.put(&format!("/download/v{version}/{SETUP}"), installer);
+        let (mut state, rx, ev_rx) = updating(&dir, &releases, INSTALLED);
+        state.command(EngineCommand::CheckUpdate);
+        pump(&mut state, &rx, answered);
+        assert_eq!(
+            last(&told(&ev_rx)).available.as_ref().map(|o| o.way),
+            Some(Way::Install)
+        );
+        let refused = |state: &mut State| {
+            state.command(EngineCommand::InstallUpdate);
+            assert_eq!(state.update_status.step, None);
+            state.update_status.failed
+        };
+
+        state.command(EngineCommand::DxCall("K1ABC".into()));
+        state.command(EngineCommand::EnableTx);
+        assert!(state.qso.tx_enabled());
+        assert_eq!(refused(&mut state), Some(UpdateFailure::TxEnabled));
+        let said = told(&ev_rx);
+        assert_eq!(said.len(), 1, "{said:?}");
+        assert_eq!(last(&said).failed, Some(UpdateFailure::TxEnabled));
+        state.command(EngineCommand::HaltTx);
+        // A station called and not yet worked is no QSO.
+        assert!(state.qso.partner().is_some());
+        assert_eq!(state.holds_update(), None);
+
+        state.command(EngineCommand::Tune(true));
+        assert!(state.tune.is_some());
+        assert_eq!(refused(&mut state), Some(UpdateFailure::Tuning));
+        state.command(EngineCommand::Tune(false));
+        state.ptt_tail = None;
+        assert_eq!(state.holds_update(), None);
+
+        let period = state.timing.period_at(now_ms() as i64);
+        state.tx = Some(keyed_run(period, 1500, 0));
+        assert_eq!(refused(&mut state), Some(UpdateFailure::Transmitting));
+        state.tx = None;
+        state.ptt_tail = Some(PttTail {
+            until: f64::MAX,
+            xit: 0,
+        });
+        assert_eq!(state.holds_update(), Some(UpdateFailure::Transmitting));
+        state.ptt_tail = None;
+        assert_eq!(state.holds_update(), None);
+
+        // Their report came: the QSO is in progress until it is in the log.
+        let report = Heard {
+            message: Message::parse("UR3PKI K1ABC -05").unwrap(),
+            snr: -12,
+            marks: Marks::default(),
+        };
+        state.qso_event(Event::Decodes {
+            period: 7,
+            heard: vec![report],
+            under_way: None,
+        });
+        let partner = state.qso.partner().unwrap();
+        assert_eq!((partner.rst_rcvd, partner.rst_sent), (Some(-5), None));
+        assert!(!state.qso.tx_enabled());
+        assert_eq!(refused(&mut state), Some(UpdateFailure::Qso));
+        state.qso_event(Event::Operator(Command::Logged("K1ABC".into())));
+        assert_eq!(state.holds_update(), None);
+        // So it is once our report has gone to a station, whether or not theirs came.
+        state.command(EngineCommand::DxCall("W9XYZ".into()));
+        state.command(EngineCommand::Select(Tx::Tx2));
+        state.command(EngineCommand::TxFirst((period + 1).rem_euclid(2) == 0));
+        state.command(EngineCommand::EnableTx);
+        state.slot(period + 1);
+        state.command(EngineCommand::HaltTx);
+        let partner = state.qso.partner().unwrap();
+        assert!(partner.rst_sent.is_some() && partner.rst_rcvd.is_none());
+        assert!(state.tx.is_none() && state.ptt_tail.is_none() && !state.qso.tx_enabled());
+        assert_eq!(refused(&mut state), Some(UpdateFailure::Qso));
+        state.command(EngineCommand::DxCall(String::new()));
+        assert_eq!(state.holds_update(), None);
+
+        // Nothing was fetched and nothing started in all of that.
+        assert_eq!(releases.asked().len(), 1);
+        assert!(!dir.join(update::FOLDER).exists());
+
+        // With nothing in its way the fetch begins; "Enable Tx" pressed while it goes on
+        // leaves the installer unstarted, and nothing of it on the disk.
+        state.command(EngineCommand::InstallUpdate);
+        let total = installer.len() as u64;
+        let step = Some(UpdateStep::Downloading { done: 0, total });
+        assert_eq!(
+            (state.update_status.step, state.update_status.failed),
+            (step, None)
+        );
+        state.command(EngineCommand::EnableTx);
+        pump(&mut state, &rx, fetched);
+        let said = told(&ev_rx);
+        assert_eq!(
+            last(&said).failed,
+            Some(UpdateFailure::TxEnabled),
+            "{said:?}"
+        );
+        assert_eq!(last(&said).step, None);
+        assert!(!said.contains(&EngineEvent::Quit));
+        assert!(started().is_empty());
+        assert_eq!(releases.asked().len(), 2, "it was fetched");
+        assert!(!dir.join(update::FOLDER).join("setup.exe").exists());
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    /// The installer is started only when it is the release's own file, by its size and its
+    /// SHA256, and only from the address built for it. Started, the application is told to
+    /// close.
+    #[test]
+    fn the_installer_is_started_only_when_it_is_the_releases() {
+        let dir = temp_dir("engine-update-install");
+        let staged = dir.join(update::FOLDER).join("setup.exe");
+        let releases = Releases::start();
+        let installer = b"the installer of the release".repeat(2000);
+        let total = installer.len() as u64;
+        let version = newer(1);
+        let at = format!("/download/v{version}/{SETUP}");
+        releases.publish(&manifest(&version, &installer));
+        let (mut state, rx, ev_rx) = updating(&dir, &releases, INSTALLED);
+        // No release is known yet: there is nothing to install.
+        state.command(EngineCommand::InstallUpdate);
+        assert_eq!(told(&ev_rx), []);
+        state.command(EngineCommand::CheckUpdate);
+        pump(&mut state, &rx, answered);
+        let offer = last(&told(&ev_rx)).available.clone();
+        let install = |state: &mut State| {
+            state.command(EngineCommand::InstallUpdate);
+            // One at a time.
+            state.command(EngineCommand::InstallUpdate);
+            pump(state, &rx, fetched);
+            let said = told(&ev_rx);
+            let step = Some(UpdateStep::Downloading { done: 0, total });
+            assert_eq!(
+                (last(&said[..1]).step, last(&said[..1]).failed),
+                (step, None)
+            );
+            assert!(said.iter().all(|e| match e {
+                EngineEvent::Update(u) => u.available == offer,
+                _ => true,
+            }));
+            said
+        };
+
+        // The release's file is not there.
+        let said = install(&mut state);
+        assert_eq!(last(&said).failed, Some(UpdateFailure::Download));
+        assert_eq!(last(&said).step, None);
+        // Another file of the same length is, under the release's name.
+        let mut other = installer.clone();
+        other[0] ^= 1;
+        releases.put(&at, &other);
+        let said = install(&mut state);
+        let verifying = said.iter().any(|e| match e {
+            EngineEvent::Update(u) => u.step == Some(UpdateStep::Verifying),
+            _ => false,
+        });
+        assert!(verifying, "{said:?}");
+        assert_eq!(last(&said).failed, Some(UpdateFailure::Mismatch));
+        assert_eq!(last(&said).step, None);
+        assert!(!said.contains(&EngineEvent::Quit));
+        assert!(started().is_empty());
+        assert!(
+            !dir.join(update::FOLDER).exists(),
+            "nothing of it was written"
+        );
+
+        // The release's own file, and an installer that does not start: it is not kept.
+        releases.put(&at, &installer);
+        STARTS.set(false);
+        let said = install(&mut state);
+        assert_eq!(last(&said).failed, Some(UpdateFailure::Launch));
+        assert_eq!(last(&said).step, None);
+        assert!(!said.contains(&EngineEvent::Quit));
+        assert!(!staged.exists());
+
+        // And one that does: the application is told to close, once.
+        STARTS.set(true);
+        let said = install(&mut state);
+        assert_eq!(started(), [(staged.clone(), Build::Desktop)]);
+        assert_eq!(fs::read(&staged).unwrap(), installer);
+        let end = &said[said.len() - 2..];
+        assert_eq!(last(&end[..1]).step, Some(UpdateStep::Installing));
+        assert_eq!(last(&end[..1]).failed, None);
+        assert_eq!(end[1], EngineEvent::Quit);
+        assert_eq!(said.iter().filter(|e| **e == EngineEvent::Quit).count(), 1);
+        // While it runs nothing more is started, and the notice stays.
+        state.command(EngineCommand::InstallUpdate);
+        state.command(EngineCommand::DismissUpdate);
+        assert_eq!(told(&ev_rx), []);
+        assert_eq!(started().len(), 1);
+        assert_eq!(state.settings.update.dismissed, "");
+        // Four times the file was asked for, each time where the program builds its address.
+        let asked = releases.asked();
+        assert_eq!(asked.len(), 5, "{asked:?}");
+        assert!(
+            asked[1..]
+                .iter()
+                .all(|a| *a == format!("GET {at} HTTP/1.1"))
+        );
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    /// Rule 5: once the installer of a newer version has been started the program is about to
+    /// end, and no transmission begins in what is left of it: "Enable Tx" brings no message onto
+    /// the air and goes off, Tune does not start, "Test PTT" does not key the transceiver. All
+    /// three do before that.
+    #[test]
+    fn no_transmission_begins_once_the_installer_runs() {
+        let dir = temp_dir("engine-update-no-tx");
+        let releases = Releases::start();
+        let installer = b"the installer of the release";
+        let version = newer(1);
+        releases.publish(&manifest(&version, installer));
+        releases.put(&format!("/download/v{version}/{SETUP}"), installer);
+        let (mut state, rx, ev_rx) = updating(&dir, &releases, INSTALLED);
+        let (port, log) = crate::rig::tests::fake_rigctld(false);
+        let rig = settings::Rig {
+            kind: RigKind::Rigctld,
+            port,
+            ptt: PttMethod::Cat,
+            ..state.settings.rig.clone()
+        };
+        state.command(EngineCommand::Settings(Box::new(Settings {
+            rig,
+            ..state.settings.clone()
+        })));
+        pump(&mut state, &rx, |s| s.rig_status.connected);
+        state.command(EngineCommand::CheckUpdate);
+        pump(&mut state, &rx, answered);
+        // CQ in the period after this one, and in every second one after it.
+        let period = state.timing.period_at(now_ms() as i64);
+        state.command(EngineCommand::Select(Tx::Tx6));
+        state.command(EngineCommand::TxFirst((period + 1).rem_euclid(2) == 0));
+        let keyed = |log: &std::sync::Mutex<Vec<String>>| {
+            let told = crate::rig::tests::commands(log);
+            told.iter().filter(|c| *c == "T 1").count()
+        };
+
+        // Before the installer: a message goes out, Tune starts, "Test PTT" keys.
+        state.command(EngineCommand::EnableTx);
+        state.slot(period + 1);
+        assert!(state.tx.is_some() && state.qso.tx_enabled());
+        state.command(EngineCommand::HaltTx);
+        state.command(EngineCommand::Tune(true));
+        assert!(state.tune.is_some());
+        state.command(EngineCommand::Tune(false));
+        state.ptt_tail = None;
+        state.command(EngineCommand::TestPtt(true));
+        pump(&mut state, &rx, |s| s.rig_status.ptt);
+        state.command(EngineCommand::TestPtt(false));
+        pump(&mut state, &rx, |s| !s.rig_status.ptt);
+        assert_eq!(keyed(&log), 1);
+        assert_eq!(state.holds_update(), None);
+
+        state.command(EngineCommand::InstallUpdate);
+        pump(&mut state, &rx, fetched);
+        assert_eq!(state.update_status.step, Some(UpdateStep::Installing));
+        assert_eq!(started().len(), 1);
+        let _ = ev_rx.try_iter().count();
+
+        // After it: nothing of the three.
+        state.command(EngineCommand::EnableTx);
+        state.slot(period + 3);
+        assert!(state.tx.is_none(), "no message goes out");
+        assert!(!state.qso.tx_enabled(), "and \"Enable Tx\" is off");
+        state.command(EngineCommand::Tune(true));
+        assert!(state.tune.is_none(), "Tune does not start");
+        state.command(EngineCommand::TestPtt(true));
+        let on_air = ev_rx.try_iter().any(|e| match e {
+            EngineEvent::Transmit(_) => true,
+            EngineEvent::Tuning(t) => t.is_some(),
+            _ => false,
+        });
+        assert!(!on_air, "nothing was said to go on the air");
+        // The transceiver has carried out all it was asked: PTT went on the once, before.
+        let sent = state.rig.as_ref().map_or(0, RigThread::sent);
+        loop {
+            let input = rx.recv_timeout(Duration::from_secs(10)).unwrap();
+            let done = matches!(&input, Input::Rig(_, _, done) if *done == sent);
+            state.input(input);
+            if done {
+                break;
+            }
+        }
+        assert!(!state.rig_status.ptt);
+        drop(state);
+        assert_eq!(keyed(&log), 1, "PTT was not asked for again");
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    /// "Test PTT" holds the transceiver keyed: no update begins over it, and none goes on to
+    /// the installer when it was pressed while the installer was fetched, whether or not the
+    /// transceiver has said by then that PTT is on.
+    #[test]
+    fn an_update_waits_for_test_ptt_to_go_off() {
+        let dir = temp_dir("engine-update-test-ptt");
+        let releases = Releases::start();
+        let installer = b"the installer of the release";
+        let version = newer(1);
+        releases.publish(&manifest(&version, installer));
+        releases.put(&format!("/download/v{version}/{SETUP}"), installer);
+        let (mut state, rx, ev_rx) = updating(&dir, &releases, INSTALLED);
+        let (port, _log) = crate::rig::tests::fake_rigctld(false);
+        let rig = settings::Rig {
+            kind: RigKind::Rigctld,
+            port,
+            ptt: PttMethod::Cat,
+            ..state.settings.rig.clone()
+        };
+        state.command(EngineCommand::Settings(Box::new(Settings {
+            rig,
+            ..state.settings.clone()
+        })));
+        pump(&mut state, &rx, |s| s.rig_status.connected);
+        state.command(EngineCommand::CheckUpdate);
+        pump(&mut state, &rx, answered);
+
+        // Pressed, and not yet carried out; and then on.
+        state.command(EngineCommand::TestPtt(true));
+        assert!(!state.rig_status.ptt);
+        assert_eq!(state.holds_update(), Some(UpdateFailure::TestPtt));
+        pump(&mut state, &rx, |s| s.rig_status.ptt);
+        state.command(EngineCommand::InstallUpdate);
+        assert_eq!(state.update_status.step, None);
+        assert_eq!(state.update_status.failed, Some(UpdateFailure::TestPtt));
+        state.command(EngineCommand::TestPtt(false));
+        assert_eq!(state.holds_update(), None);
+        pump(&mut state, &rx, |s| !s.rig_status.ptt);
+        // "Halt Tx" puts it off as well.
+        state.command(EngineCommand::TestPtt(true));
+        pump(&mut state, &rx, |s| s.rig_status.ptt);
+        state.command(EngineCommand::HaltTx);
+        assert_eq!(state.holds_update(), None);
+        pump(&mut state, &rx, |s| !s.rig_status.ptt);
+
+        // Pressed while the installer is fetched: it is not started.
+        state.command(EngineCommand::InstallUpdate);
+        assert!(state.update_status.step.is_some());
+        state.command(EngineCommand::TestPtt(true));
+        pump(&mut state, &rx, fetched);
+        assert_eq!(state.update_status.step, None);
+        assert_eq!(state.update_status.failed, Some(UpdateFailure::TestPtt));
+        assert!(started().is_empty());
+        assert!(!told(&ev_rx).contains(&EngineEvent::Quit));
+
+        // A transceiver connected anew is not keyed.
+        state.start_rig();
+        assert_eq!(state.holds_update(), None);
+        drop(state);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    /// Only the copy the installer put there, started as its shortcut starts it, updates
+    /// itself: any other is told which file of the release is its own, and "Update" does
+    /// nothing for it.
+    #[test]
+    fn only_an_installed_copy_updates_itself() {
+        let releases = Releases::start();
+        let version = newer(1);
+        releases.publish(&manifest(&version, b"the installer"));
+        let linux = update::Program {
+            os: update::Os::Linux,
+            installed: false,
+            ..INSTALLED
+        };
+        let unpacked = update::Program {
+            build: Build::Web,
+            installed: false,
+            ..INSTALLED
+        };
+        let with_arguments = update::Program {
+            arguments: true,
+            ..INSTALLED
+        };
+        let arm = update::Program {
+            arch: update::Arch::Aarch64,
+            ..INSTALLED
+        };
+        let copies = [
+            (
+                Some(linux),
+                Way::System,
+                Some("ft-station-desktop-linux-x86_64.tar.gz"),
+            ),
+            (
+                Some(unpacked),
+                Way::Unpacked,
+                Some("ft-station-web-windows-x86_64.zip"),
+            ),
+            (Some(with_arguments), Way::Arguments, Some(SETUP)),
+            (Some(arm), Way::NoFile, None),
+            // One built for a system no release is made for hears of the version all the same.
+            (None, Way::NoFile, None),
+        ];
+        for (n, (program, way, file)) in copies.into_iter().enumerate() {
+            let dir = temp_dir(&format!("engine-update-copy-{n}"));
+            let (mut state, rx, ev_rx) = updating(&dir, &releases, program);
+            state.command(EngineCommand::CheckUpdate);
+            pump(&mut state, &rx, answered);
+            let said = told(&ev_rx);
+            let offer = last(&said).available.clone().unwrap();
+            assert_eq!(offer.way, way, "{n}");
+            let address = |f: &str| format!("{}/download/v{version}/{f}", releases.address);
+            let told_of = offer.file.map(|f| (f.name.clone(), f.address));
+            let own = file.map(|f| (f.to_string(), address(f)));
+            assert_eq!(told_of, own, "{n}");
+            state.command(EngineCommand::InstallUpdate);
+            assert_eq!(state.update_status.step, None, "{n}");
+            assert_eq!(told(&ev_rx), [], "{n}");
+            let _ = fs::remove_dir_all(&dir);
+        }
+        let asked = releases.asked();
+        assert_eq!(asked.len(), 5, "{asked:?}");
+        assert!(
+            asked
+                .iter()
+                .all(|a| a.contains("/latest/download/manifest.json"))
+        );
+        assert!(started().is_empty());
     }
 }
