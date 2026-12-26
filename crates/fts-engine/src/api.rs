@@ -375,6 +375,8 @@ pub enum UpdateFailure {
     Transmitting,
     /// Refused: Tune is on.
     Tuning,
+    /// Refused: "Test PTT" is on.
+    TestPtt,
     /// Refused: a QSO is in progress, with a report sent or received and not in the log yet.
     Qso,
     /// The installer could not be fetched.
@@ -1189,6 +1191,7 @@ mod tests {
             UpdateFailure::TxEnabled,
             UpdateFailure::Transmitting,
             UpdateFailure::Tuning,
+            UpdateFailure::TestPtt,
             UpdateFailure::Qso,
             UpdateFailure::Download,
             UpdateFailure::Mismatch,
@@ -1201,6 +1204,7 @@ mod tests {
                 "tx_enabled",
                 "transmitting",
                 "tuning",
+                "test_ptt",
                 "qso",
                 "download",
                 "mismatch",

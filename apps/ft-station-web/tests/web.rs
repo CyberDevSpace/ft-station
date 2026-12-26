@@ -17,7 +17,8 @@ use ft_station_web::{
 };
 use fts_engine::api::{
     CatPort, Country, DecodeEvent, FreeBy, FreeCause, FreeChoice, Grid, HamlibUpdate, Level, Marks,
-    Mode, QsoEntry, RigModel, Rigs, SpectrumRow, Tx, Wave,
+    Mode, Notes, QsoEntry, RigModel, Rigs, SpectrumRow, Tx, UpdateCheck, UpdateFailure, UpdateFile,
+    UpdateOffer, UpdateStatus, UpdateStep, Wave, Way,
 };
 use fts_engine::highlight::Highlighting;
 use fts_engine::settings::{
@@ -496,6 +497,197 @@ async fn a_page_gets_the_view_then_the_events_and_its_commands_reach_the_engine(
             })),
         ]
     );
+}
+
+/// "A newer version is out" reaches a page as the script reads it, a page that opens late finds
+/// it in its view, and the page's three words for it reach the engine.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_page_is_told_of_a_newer_version_and_says_what_to_do_about_it() {
+    let (tx, commands) = std::sync::mpsc::channel();
+    let hub = Hub::new(move |c| {
+        let _ = tx.send(c);
+    });
+    let releases = "https://github.com/CyberDevSpace/ft-station/releases";
+    let offered = UpdateStatus {
+        available: Some(UpdateOffer {
+            version: "0.2.0".into(),
+            notes: Notes {
+                en: "- <b>Faster</b> decoding".into(),
+                uk: "- Швидше декодування".into(),
+            },
+            way: Way::Install,
+            file: Some(UpdateFile {
+                name: "ft-station-windows-x86_64-setup.exe".into(),
+                address: format!("{releases}/download/v0.2.0/ft-station-windows-x86_64-setup.exe"),
+                size: 12_345_678,
+            }),
+            page: format!("{releases}/tag/v0.2.0"),
+        }),
+        ..UpdateStatus::default()
+    };
+    hub.publish(&EngineEvent::Update(offered.clone()));
+    let addr = serve(hub.clone(), Access::default()).await;
+    let mut page = open(addr).await;
+    let told = json!({
+        "check": "idle",
+        "available": {
+            "version": "0.2.0",
+            "notes": { "en": "- <b>Faster</b> decoding", "uk": "- Швидше декодування" },
+            "way": "install",
+            "file": {
+                "name": "ft-station-windows-x86_64-setup.exe",
+                "address": format!("{releases}/download/v0.2.0/ft-station-windows-x86_64-setup.exe"),
+                "size": 12_345_678,
+            },
+            "page": format!("{releases}/tag/v0.2.0"),
+        },
+        "step": null,
+        "failed": null,
+    });
+    assert_eq!(next_json(&mut page).await["view"]["update"], told);
+
+    // How an update goes, and why it did not.
+    let mut say = async |status: UpdateStatus| {
+        hub.publish(&EngineEvent::Update(status));
+        next_json(&mut page).await
+    };
+    let (done, total) = (1 << 20, 12_345_678);
+    let step = UpdateStep::Downloading { done, total };
+    let going = say(UpdateStatus {
+        step: Some(step),
+        ..offered.clone()
+    })
+    .await;
+    assert_eq!(
+        going["update"]["step"],
+        json!({ "downloading": { "done": 1 << 20, "total": 12_345_678 } })
+    );
+    assert_eq!(going["update"]["available"], told["available"]);
+    let refused = say(UpdateStatus {
+        failed: Some(UpdateFailure::TxEnabled),
+        ..offered.clone()
+    })
+    .await;
+    assert_eq!(refused["update"]["failed"], "tx_enabled");
+    assert_eq!(refused["update"]["step"], Value::Null);
+    // "Check now" with nothing newer: no notice, and the answer.
+    let newest = say(UpdateStatus {
+        check: UpdateCheck::Newest,
+        ..UpdateStatus::default()
+    })
+    .await;
+    assert_eq!(
+        newest,
+        json!({ "update": { "check": "newest", "available": null, "step": null, "failed": null } })
+    );
+    // The installer runs: the application is closing.
+    hub.publish(&EngineEvent::Quit);
+    assert_eq!(next_json(&mut page).await, json!("quit"));
+
+    // The page's three words for it. The fourth is refused, and its refusal is the answer that
+    // the three before it have been read.
+    for word in [
+        "check_update",
+        "install_update",
+        "dismiss_update",
+        "shutdown",
+    ] {
+        page.send(Message::text(json!(word).to_string()))
+            .await
+            .unwrap();
+    }
+    let refusal = next_json(&mut page).await;
+    assert_eq!(refusal["notice"]["level"], "error", "{refusal}");
+    assert_eq!(
+        commands.try_iter().collect::<Vec<_>>(),
+        [
+            EngineCommand::CheckUpdate,
+            EngineCommand::InstallUpdate,
+            EngineCommand::DismissUpdate,
+        ]
+    );
+}
+
+/// The page's sentences in the language `lang`: its part of the script's `STRINGS`.
+fn sentences(lang: &str) -> &'static str {
+    let script = include_str!("../web/app.js");
+    let from = script
+        .find(&format!("\n  {lang}: {{\n"))
+        .unwrap_or_else(|| panic!("no {lang} in the script"));
+    let rest = &script[from..];
+    &rest[..rest.find("\n  },\n").expect("the end of a language")]
+}
+
+/// Whatever the engine can say of an update, the page has a sentence for, in each of its nine
+/// languages: the script looks it up by the word the engine says it with.
+#[test]
+fn the_page_has_a_sentence_for_all_the_engine_says_of_an_update() {
+    // The word a value goes to the page as: its own, or the name of what it holds.
+    let word = |v: Value| match v {
+        Value::String(word) => word,
+        Value::Object(held) => held.keys().next().cloned().expect("a name"),
+        other => panic!("{other}"),
+    };
+    let checks = [
+        UpdateCheck::Asking,
+        UpdateCheck::Newest,
+        UpdateCheck::NoAnswer,
+    ]
+    .map(|c| format!("update_check_{}", word(json!(c))));
+    let steps = [
+        UpdateStep::Downloading { done: 0, total: 0 },
+        UpdateStep::Verifying,
+        UpdateStep::Installing,
+    ]
+    .map(|s| format!("update_step_{}", word(json!(s))));
+    let failures = [
+        UpdateFailure::TxEnabled,
+        UpdateFailure::Transmitting,
+        UpdateFailure::Tuning,
+        UpdateFailure::TestPtt,
+        UpdateFailure::Qso,
+        UpdateFailure::Download,
+        UpdateFailure::Mismatch,
+        UpdateFailure::Disk,
+        UpdateFailure::Launch,
+    ]
+    .map(|f| format!("update_failed_{}", word(json!(f))));
+    // "Update" is the word for the way that needs none.
+    let ways = [Way::System, Way::Unpacked, Way::Arguments, Way::NoFile]
+        .map(|w| format!("update_way_{}", word(json!(w))));
+    let keys: Vec<&String> = checks
+        .iter()
+        .chain(&steps)
+        .chain(&failures)
+        .chain(&ways)
+        .collect();
+    assert_eq!(keys.len(), 19);
+    assert!(keys.contains(&&"update_step_downloading".to_string()));
+    assert!(keys.contains(&&"update_failed_tx_enabled".to_string()));
+    for lang in ["en", "uk", "es", "it", "ja", "de", "fr", "pl", "nl"] {
+        let said = sentences(lang);
+        for key in &keys {
+            assert!(said.contains(&format!("    {key}: ")), "{lang}: {key}");
+        }
+    }
+}
+
+/// What is new in a release is its author's text and reaches the page from outside: the script
+/// has no way of writing anything as HTML.
+#[test]
+fn the_page_writes_what_it_is_told_as_text() {
+    let script = include_str!("../web/app.js");
+    for html in [
+        "innerHTML",
+        "outerHTML",
+        "insertAdjacentHTML",
+        "document.write",
+        "DOMParser",
+        "createContextualFragment",
+        "srcdoc",
+    ] {
+        assert!(!script.contains(html), "{html}");
+    }
 }
 
 /// A page of another site open in the same browser cannot connect, nor can one that reaches the

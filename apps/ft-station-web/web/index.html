@@ -73,6 +73,11 @@
     <button type="button" class="menu-title" id="m-help" aria-expanded="false" aria-controls="menu-help" data-i18n="help_menu">Help</button>
     <div class="dropdown" id="menu-help" role="group" aria-labelledby="m-help" hidden>
       <button type="button" id="about-button" data-i18n="about">About FT Station</button>
+      <!-- "A newer version is out": asked for now, with the answer in "Update"; and "check for
+           updates" of the settings, the window's too, as "Use Dark Style" is. -->
+      <hr>
+      <button type="button" id="check-updates-now" data-i18n="check_updates_now">Check for updates now</button>
+      <label><input type="checkbox" id="check-updates-daily" checked> <span data-i18n="check_updates_daily">Check for updates once a day</span></label>
     </div>
   </div>
 </header>
@@ -381,8 +386,9 @@
   </div>
 </section>
 
-<!-- The window's status bar: what goes on, the transceiver, the filter, the site, the watchdog;
-     the last word on the right, and how far into its period the clock is. -->
+<!-- The window's status bar: what goes on, the transceiver, the filter, the site, the watchdog,
+     a newer version when one is out; the last word on the right, and how far into its period
+     the clock is. -->
 <footer id="status">
   <span id="st-tx" class="indicator"></span>
   <span id="st-mode" class="indicator"></span>
@@ -393,6 +399,7 @@
   <span id="st-clock" class="indicator" hidden></span>
   <span id="st-wd" class="indicator" hidden></span>
   <span id="st-ms" class="indicator" hidden></span>
+  <button type="button" id="st-update" class="indicator" hidden></button>
   <span id="st-notice" class="notice"></span>
   <span class="period" aria-hidden="true"><span id="period-bar"></span><span id="period-s"></span></span>
 </footer>
@@ -463,6 +470,33 @@
   <p class="hint">© 2026 UR3PKI · <a href="https://www.gnu.org/licenses/gpl-3.0.html" target="_blank" rel="noopener noreferrer">GPL-3.0</a></p>
   <p class="hint" data-i18n="disclaimer">FT Station comes with no warranty. You use it at your own risk: its author is not liable for any damage its use may cause.</p>
   <div class="dialog-buttons">
+    <button type="button" class="cancel" data-i18n="ok" autofocus>OK</button>
+  </div>
+</dialog>
+
+<!-- "Update", behind the status bar's word of a newer version and "Help" > "Check for updates
+     now": this version and what asking for the newest said; of a newer one what is new in it,
+     what this copy can do about it, how an update goes and why one did not happen. All of it is
+     the engine's. What is new is the text of the release's author, shown as text. -->
+<dialog id="update-dialog">
+  <h3 data-i18n="update_title">Update</h3>
+  <p><strong id="update-versions"></strong></p>
+  <p id="update-asked" role="status" hidden></p>
+  <div id="update-offer" hidden>
+    <div class="hint" id="update-news" data-i18n="update_notes">What is new:</div>
+    <pre id="update-notes" tabindex="0" aria-labelledby="update-news"></pre>
+    <p id="update-way" hidden></p>
+    <p class="update-links">
+      <a id="update-file" target="_blank" rel="noopener noreferrer" hidden></a>
+      <a id="update-page" target="_blank" rel="noopener noreferrer" data-i18n="update_page">The release's page</a>
+    </p>
+    <p id="update-step" role="status" hidden></p>
+    <progress id="update-progress" hidden></progress>
+    <p id="update-failed" class="warning" role="status" hidden></p>
+  </div>
+  <div class="dialog-buttons">
+    <button type="button" id="update-install" data-i18n="update_install" data-i18n-title="update_install_tip" hidden>Update</button>
+    <button type="button" id="update-skip" data-i18n="update_skip" data-i18n-title="update_skip_tip" hidden>Skip this version</button>
     <button type="button" class="cancel" data-i18n="ok" autofocus>OK</button>
   </div>
 </dialog>

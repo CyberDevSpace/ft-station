@@ -444,6 +444,17 @@ tests = ["an_update_is_refused_while_the_station_transmits"]
 
 [[guard]]
 rule = "5"
+breaks = "an update begins while Test PTT keys the transceiver"
+file = "crates/fts-engine/src/engine.rs"
+suite = "engine"
+old = '''
+        } else if self.test_ptt {
+            Some(UpdateFailure::TestPtt)'''
+new = ''
+tests = ["an_update_waits_for_test_ptt_to_go_off"]
+
+[[guard]]
+rule = "5"
 breaks = "an update begins in a QSO whose report has come"
 file = "crates/fts-engine/src/engine.rs"
 suite = "engine"
@@ -459,6 +470,43 @@ suite = "engine"
 old = '        let in_qso = |p: &qso::Partner| !p.logged && (p.rst_sent.is_some() || p.rst_rcvd.is_some());'
 new = '        let in_qso = |p: &qso::Partner| !p.logged && p.rst_rcvd.is_some();'
 tests = ["an_update_is_refused_while_the_station_transmits"]
+
+[[guard]]
+rule = "5"
+breaks = "a message goes out after the installer of an update was started"
+file = "crates/fts-engine/src/engine.rs"
+suite = "engine"
+old = '''
+        if self.installing() {
+            self.stop();
+            self.qso_status();
+            return;
+        }'''
+new = ''
+tests = ["no_transmission_begins_once_the_installer_runs"]
+
+[[guard]]
+rule = "5"
+breaks = "Tune starts after the installer of an update was started"
+file = "crates/fts-engine/src/engine.rs"
+suite = "engine"
+old = '''
+        if self.installing() {
+            return;
+        }
+        if self.tune.is_some() {'''
+new = '''
+        if self.tune.is_some() {'''
+tests = ["no_transmission_begins_once_the_installer_runs"]
+
+[[guard]]
+rule = "5"
+breaks = "Test PTT keys the transceiver after the installer of an update was started"
+file = "crates/fts-engine/src/engine.rs"
+suite = "engine"
+old = '                let refused = on && self.installing();'
+new = '                let refused = false;'
+tests = ["no_transmission_begins_once_the_installer_runs"]
 
 # ---- 6 ----
 

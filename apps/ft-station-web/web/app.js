@@ -268,6 +268,38 @@ const STRINGS = {
     backed_up_none: 'none',
     downloading: 'Downloading…',
     after_restart: "Used from the program's next start.",
+    check_updates_now: 'Check for updates now',
+    check_updates_daily: 'Check for updates once a day',
+    update_title: 'Update',
+    update_out: 'Version %1 is out',
+    update_out_tip: 'A newer version of FT Station is out. Press to see what is new and how to get it.',
+    update_yours: 'FT Station %1 is out. You have %2.',
+    update_this: 'You have FT Station %1.',
+    update_check_asking: 'Asking for the newest version…',
+    update_check_newest: 'It is the newest version.',
+    update_check_no_answer: 'No answer came about the newest version. Try again later.',
+    update_notes: 'What is new:',
+    update_install: 'Update',
+    update_install_tip: 'Download the installer of this version, check it and run it. FT Station closes and starts again.',
+    update_skip: 'Skip this version',
+    update_skip_tip: 'Say no more of this version. A newer one is announced again.',
+    update_way_system: 'No installer is made for this system: download the archive and unpack it in place of the program.',
+    update_way_unpacked: 'This copy was unpacked from an archive, not installed: download the archive and unpack it in place of the program.',
+    update_way_arguments: 'This copy was started with arguments of its own, which an update would not keep: download the installer and run it.',
+    update_way_no_file: 'This release has no file for this system.',
+    update_page: "The release's page",
+    update_step_downloading: 'Downloading: %1 of %2 MB',
+    update_step_verifying: 'Checking what was downloaded…',
+    update_step_installing: 'The installer is running. FT Station closes and starts again.',
+    update_failed_tx_enabled: 'Not updated: "%1" is on. Switch it off first.',
+    update_failed_tuning: 'Not updated: "%1" is on. Switch it off first.',
+    update_failed_test_ptt: 'Not updated: "%1" is on. Switch it off first.',
+    update_failed_transmitting: 'Not updated: the station is transmitting.',
+    update_failed_qso: 'Not updated: a QSO is in progress and is not in the log yet.',
+    update_failed_download: 'The installer could not be downloaded.',
+    update_failed_mismatch: 'What was downloaded is not the file of this release. Nothing of it was kept.',
+    update_failed_disk: 'The installer could not be written to the configuration folder.',
+    update_failed_launch: 'The installer could not be started.',
     colors: 'Colors', decode_highlighting: 'Decode Highlighting',
     kind_cq: 'CQ in message', kind_my_call: 'My Call in message', kind_tx: 'Transmitted message',
     kind_dxcc: 'New DXCC', kind_dxcc_band: 'New DXCC on Band',
@@ -618,6 +650,38 @@ const STRINGS = {
     backed_up_none: 'немає',
     downloading: 'Завантаження…',
     after_restart: 'Діятиме після перезапуску програми.',
+    check_updates_now: 'Перевірити оновлення зараз',
+    check_updates_daily: 'Перевіряти оновлення раз на добу',
+    update_title: 'Оновлення',
+    update_out: 'Вийшла версія %1',
+    update_out_tip: 'Вийшла новіша версія FT Station. Натисніть, щоб побачити, що нового і як її отримати.',
+    update_yours: 'Вийшла FT Station %1. У вас %2.',
+    update_this: 'У вас FT Station %1.',
+    update_check_asking: 'Запитую про найновішу версію…',
+    update_check_newest: 'Це найновіша версія.',
+    update_check_no_answer: 'Відповіді про найновішу версію немає. Спробуйте пізніше.',
+    update_notes: 'Що нового:',
+    update_install: 'Оновити',
+    update_install_tip: 'Завантажити інсталятор цієї версії, перевірити його й запустити. FT Station закриється і запуститься знову.',
+    update_skip: 'Пропустити цю версію',
+    update_skip_tip: 'Більше не нагадувати про цю версію. Про новішу програма скаже знову.',
+    update_way_system: 'Для цієї системи інсталятора немає: завантажте архів і розпакуйте його на місце програми.',
+    update_way_unpacked: 'Цю копію розпаковано з архіву, а не встановлено: завантажте архів і розпакуйте його на місце програми.',
+    update_way_arguments: 'Цю копію запущено з власними аргументами, яких оновлення не збереже: завантажте інсталятор і запустіть його.',
+    update_way_no_file: 'У цьому релізі немає файлу для цієї системи.',
+    update_page: 'Сторінка релізу',
+    update_step_downloading: 'Завантаження: %1 із %2 МБ',
+    update_step_verifying: 'Перевірка завантаженого…',
+    update_step_installing: 'Інсталятор працює. FT Station закриється і запуститься знову.',
+    update_failed_tx_enabled: 'Не оновлено: увімкнено «%1». Спершу вимкніть.',
+    update_failed_tuning: 'Не оновлено: увімкнено «%1». Спершу вимкніть.',
+    update_failed_test_ptt: 'Не оновлено: увімкнено «%1». Спершу вимкніть.',
+    update_failed_transmitting: 'Не оновлено: станція передає.',
+    update_failed_qso: 'Не оновлено: триває QSO, якого ще немає в журналі.',
+    update_failed_download: 'Не вдалося завантажити інсталятор.',
+    update_failed_mismatch: 'Завантажене не є файлом цього релізу. Нічого з нього не збережено.',
+    update_failed_disk: 'Не вдалося записати інсталятор у теку конфігурації.',
+    update_failed_launch: 'Не вдалося запустити інсталятор.',
     colors: 'Кольори', decode_highlighting: 'Виділення декодів',
     kind_cq: 'CQ у повідомленні', kind_my_call: 'Мій позивний у повідомленні', kind_tx: 'Передане повідомлення',
     kind_dxcc: 'Нова країна', kind_dxcc_band: 'Нова країна на діапазоні',
@@ -966,6 +1030,38 @@ const STRINGS = {
     backed_up_none: 'ninguna',
     downloading: 'Descargando…',
     after_restart: 'Se usará desde el próximo inicio del programa.',
+    check_updates_now: 'Buscar actualizaciones ahora',
+    check_updates_daily: 'Buscar actualizaciones una vez al día',
+    update_title: 'Actualización',
+    update_out: 'Ha salido la versión %1',
+    update_out_tip: 'Ha salido una versión más reciente de FT Station. Pulse para ver las novedades y cómo obtenerla.',
+    update_yours: 'Ha salido FT Station %1. Usted tiene la %2.',
+    update_this: 'Usted tiene FT Station %1.',
+    update_check_asking: 'Preguntando por la versión más reciente…',
+    update_check_newest: 'Es la versión más reciente.',
+    update_check_no_answer: 'No hubo respuesta sobre la versión más reciente. Inténtelo más tarde.',
+    update_notes: 'Novedades:',
+    update_install: 'Actualizar',
+    update_install_tip: 'Descarga el instalador de esta versión, lo comprueba y lo ejecuta. FT Station se cierra y vuelve a iniciarse.',
+    update_skip: 'Omitir esta versión',
+    update_skip_tip: 'No avisar más de esta versión. De una más reciente se avisará de nuevo.',
+    update_way_system: 'No hay instalador para este sistema: descargue el archivo comprimido y descomprímalo en el lugar del programa.',
+    update_way_unpacked: 'Esta copia se descomprimió de un archivo, no se instaló: descargue el archivo comprimido y descomprímalo en el lugar del programa.',
+    update_way_arguments: 'Esta copia se inició con argumentos propios, que una actualización no conservaría: descargue el instalador y ejecútelo.',
+    update_way_no_file: 'Esta publicación no tiene archivo para este sistema.',
+    update_page: 'Página de la publicación',
+    update_step_downloading: 'Descargando: %1 de %2 MB',
+    update_step_verifying: 'Comprobando lo descargado…',
+    update_step_installing: 'El instalador está en marcha. FT Station se cierra y vuelve a iniciarse.',
+    update_failed_tx_enabled: 'No se actualizó: "%1" está activado. Desactívelo primero.',
+    update_failed_tuning: 'No se actualizó: "%1" está activado. Desactívelo primero.',
+    update_failed_test_ptt: 'No se actualizó: "%1" está activado. Desactívelo primero.',
+    update_failed_transmitting: 'No se actualizó: la estación está transmitiendo.',
+    update_failed_qso: 'No se actualizó: hay un QSO en curso que aún no está en el log.',
+    update_failed_download: 'No se pudo descargar el instalador.',
+    update_failed_mismatch: 'Lo descargado no es el archivo de esta publicación. No se ha conservado nada.',
+    update_failed_disk: 'No se pudo escribir el instalador en la carpeta de configuración.',
+    update_failed_launch: 'No se pudo iniciar el instalador.',
     colors: 'Colores', decode_highlighting: 'Resaltado de decodificados',
     kind_cq: 'CQ en el mensaje', kind_my_call: 'Mi indicativo en el mensaje', kind_tx: 'Mensaje transmitido',
     kind_dxcc: 'Nuevo DXCC', kind_dxcc_band: 'Nuevo DXCC en banda',
@@ -1313,6 +1409,38 @@ const STRINGS = {
     backed_up_none: 'nessuno',
     downloading: 'Scaricamento…',
     after_restart: 'In uso dal prossimo avvio del programma.',
+    check_updates_now: 'Cerca aggiornamenti ora',
+    check_updates_daily: 'Cerca aggiornamenti una volta al giorno',
+    update_title: 'Aggiornamento',
+    update_out: 'È uscita la versione %1',
+    update_out_tip: 'È uscita una versione più recente di FT Station. Premere per vedere le novità e come ottenerla.',
+    update_yours: 'È uscito FT Station %1. Avete la %2.',
+    update_this: 'Avete FT Station %1.',
+    update_check_asking: 'Richiesta della versione più recente…',
+    update_check_newest: 'È la versione più recente.',
+    update_check_no_answer: 'Nessuna risposta sulla versione più recente. Riprovare più tardi.',
+    update_notes: 'Novità:',
+    update_install: 'Aggiorna',
+    update_install_tip: 'Scarica il programma di installazione di questa versione, lo verifica e lo avvia. FT Station si chiude e si riavvia.',
+    update_skip: 'Salta questa versione',
+    update_skip_tip: 'Non segnalare più questa versione. Una più recente sarà segnalata di nuovo.',
+    update_way_system: "Per questo sistema non c'è un programma di installazione: scaricate l'archivio ed estraetelo al posto del programma.",
+    update_way_unpacked: "Questa copia è stata estratta da un archivio, non installata: scaricate l'archivio ed estraetelo al posto del programma.",
+    update_way_arguments: 'Questa copia è stata avviata con argomenti propri, che un aggiornamento non manterrebbe: scaricate il programma di installazione e avviatelo.',
+    update_way_no_file: 'Questo rilascio non ha un file per questo sistema.',
+    update_page: 'Pagina del rilascio',
+    update_step_downloading: 'Scaricamento: %1 di %2 MB',
+    update_step_verifying: 'Verifica di quanto scaricato…',
+    update_step_installing: 'Il programma di installazione è in corso. FT Station si chiude e si riavvia.',
+    update_failed_tx_enabled: 'Non aggiornato: "%1" è attivo. Disattivatelo prima.',
+    update_failed_tuning: 'Non aggiornato: "%1" è attivo. Disattivatelo prima.',
+    update_failed_test_ptt: 'Non aggiornato: "%1" è attivo. Disattivatelo prima.',
+    update_failed_transmitting: 'Non aggiornato: la stazione sta trasmettendo.',
+    update_failed_qso: 'Non aggiornato: un QSO è in corso e non è ancora nel log.',
+    update_failed_download: 'Impossibile scaricare il programma di installazione.',
+    update_failed_mismatch: 'Quanto scaricato non è il file di questo rilascio. Non ne è stato tenuto nulla.',
+    update_failed_disk: 'Impossibile scrivere il programma di installazione nella cartella di configurazione.',
+    update_failed_launch: 'Impossibile avviare il programma di installazione.',
     colors: 'Colori', decode_highlighting: 'Evidenziazione dei decodificati',
     kind_cq: 'CQ nel messaggio', kind_my_call: 'Mio nominativo nel messaggio', kind_tx: 'Messaggio Trasmesso',
     kind_dxcc: 'Nuovo DXCC', kind_dxcc_band: 'Nuovo DXCC sulla Banda',
@@ -1660,6 +1788,38 @@ const STRINGS = {
     backed_up_none: 'なし',
     downloading: 'ダウンロード中…',
     after_restart: '次回の起動から使います。',
+    check_updates_now: '今すぐ更新を確認',
+    check_updates_daily: '1日に1回更新を確認する',
+    update_title: '更新',
+    update_out: 'バージョン %1 が出ました',
+    update_out_tip: 'FT Stationの新しいバージョンが出ました。押すと、新しい点と入手方法が表示されます。',
+    update_yours: 'FT Station %1 が出ました。お使いのバージョンは %2 です。',
+    update_this: 'お使いのバージョンは FT Station %1 です。',
+    update_check_asking: '最新バージョンを問い合わせています…',
+    update_check_newest: '最新バージョンです。',
+    update_check_no_answer: '最新バージョンについて応答がありません。後でもう一度お試しください。',
+    update_notes: '新しい点:',
+    update_install: '更新する',
+    update_install_tip: 'このバージョンのインストーラーをダウンロードし、確認して実行します。FT Stationは終了し、再び起動します。',
+    update_skip: 'このバージョンをスキップ',
+    update_skip_tip: 'このバージョンは今後知らせません。さらに新しいバージョンは再び知らせます。',
+    update_way_system: 'このシステム用のインストーラーはありません。アーカイブをダウンロードし、プログラムの場所に展開してください。',
+    update_way_unpacked: 'このコピーはインストールではなく、アーカイブから展開されたものです。アーカイブをダウンロードし、プログラムの場所に展開してください。',
+    update_way_arguments: 'このコピーは独自の引数付きで起動されており、更新では引数が保たれません。インストーラーをダウンロードして実行してください。',
+    update_way_no_file: 'このリリースには、このシステム用のファイルがありません。',
+    update_page: 'リリースのページ',
+    update_step_downloading: 'ダウンロード中: %1 / %2 MB',
+    update_step_verifying: 'ダウンロードしたファイルを確認しています…',
+    update_step_installing: 'インストーラーを実行中です。FT Stationは終了し、再び起動します。',
+    update_failed_tx_enabled: '更新していません: "%1"がオンです。先にオフにしてください。',
+    update_failed_tuning: '更新していません: "%1"がオンです。先にオフにしてください。',
+    update_failed_test_ptt: '更新していません: "%1"がオンです。先にオフにしてください。',
+    update_failed_transmitting: '更新していません: 送信中です。',
+    update_failed_qso: '更新していません: QSOが進行中で、まだログにありません。',
+    update_failed_download: 'インストーラーをダウンロードできませんでした。',
+    update_failed_mismatch: 'ダウンロードしたものは、このリリースのファイルではありません。何も保存していません。',
+    update_failed_disk: 'インストーラーを設定フォルダーに書き込めませんでした。',
+    update_failed_launch: 'インストーラーを起動できませんでした。',
     colors: '色', decode_highlighting: 'デコードのハイライト',
     kind_cq: 'CQを含むメッセージ', kind_my_call: '自局コールを含むメッセージ', kind_tx: '送信メッセージ',
     kind_dxcc: '新DXCC', kind_dxcc_band: 'バンドで新DXCC',
@@ -2007,6 +2167,38 @@ const STRINGS = {
     backed_up_none: 'keine',
     downloading: 'Wird geladen…',
     after_restart: 'Wird ab dem nächsten Programmstart verwendet.',
+    check_updates_now: 'Jetzt nach Updates suchen',
+    check_updates_daily: 'Einmal täglich nach Updates suchen',
+    update_title: 'Update',
+    update_out: 'Version %1 ist erschienen',
+    update_out_tip: 'Eine neuere Version von FT Station ist erschienen. Hier klicken, um zu sehen, was neu ist und wie man sie bekommt.',
+    update_yours: 'FT Station %1 ist erschienen. Sie haben %2.',
+    update_this: 'Sie haben FT Station %1.',
+    update_check_asking: 'Frage nach der neuesten Version…',
+    update_check_newest: 'Das ist die neueste Version.',
+    update_check_no_answer: 'Keine Antwort zur neuesten Version. Bitte später erneut versuchen.',
+    update_notes: 'Was ist neu:',
+    update_install: 'Aktualisieren',
+    update_install_tip: 'Lädt das Installationsprogramm dieser Version, prüft es und startet es. FT Station wird beendet und neu gestartet.',
+    update_skip: 'Diese Version überspringen',
+    update_skip_tip: 'Diese Version nicht mehr melden. Eine neuere wird wieder gemeldet.',
+    update_way_system: 'Für dieses System gibt es kein Installationsprogramm: Archiv herunterladen und anstelle des Programms entpacken.',
+    update_way_unpacked: 'Diese Kopie wurde aus einem Archiv entpackt, nicht installiert: Archiv herunterladen und anstelle des Programms entpacken.',
+    update_way_arguments: 'Diese Kopie wurde mit eigenen Argumenten gestartet, die ein Update nicht beibehielte: Installationsprogramm herunterladen und ausführen.',
+    update_way_no_file: 'Diese Veröffentlichung hat keine Datei für dieses System.',
+    update_page: 'Seite der Veröffentlichung',
+    update_step_downloading: 'Herunterladen: %1 von %2 MB',
+    update_step_verifying: 'Das Heruntergeladene wird geprüft…',
+    update_step_installing: 'Das Installationsprogramm läuft. FT Station wird beendet und neu gestartet.',
+    update_failed_tx_enabled: 'Nicht aktualisiert: "%1" ist eingeschaltet. Bitte zuerst ausschalten.',
+    update_failed_tuning: 'Nicht aktualisiert: "%1" ist eingeschaltet. Bitte zuerst ausschalten.',
+    update_failed_test_ptt: 'Nicht aktualisiert: "%1" ist eingeschaltet. Bitte zuerst ausschalten.',
+    update_failed_transmitting: 'Nicht aktualisiert: die Station sendet.',
+    update_failed_qso: 'Nicht aktualisiert: ein QSO läuft und steht noch nicht im Log.',
+    update_failed_download: 'Das Installationsprogramm konnte nicht heruntergeladen werden.',
+    update_failed_mismatch: 'Das Heruntergeladene ist nicht die Datei dieser Veröffentlichung. Nichts davon wurde behalten.',
+    update_failed_disk: 'Das Installationsprogramm konnte nicht in den Konfigurationsordner geschrieben werden.',
+    update_failed_launch: 'Das Installationsprogramm konnte nicht gestartet werden.',
     colors: 'Farben', decode_highlighting: 'Hervorhebung der Dekodierungen',
     kind_cq: 'CQ in der Nachricht', kind_my_call: 'Mein Rufzeichen in der Nachricht', kind_tx: 'Gesendete Nachricht',
     kind_dxcc: 'Neues DXCC', kind_dxcc_band: 'Neues DXCC auf dem Band',
@@ -2354,6 +2546,38 @@ const STRINGS = {
     backed_up_none: 'aucune',
     downloading: 'Téléchargement…',
     after_restart: 'Utilisée dès le prochain démarrage du programme.',
+    check_updates_now: 'Rechercher les mises à jour maintenant',
+    check_updates_daily: 'Rechercher les mises à jour une fois par jour',
+    update_title: 'Mise à jour',
+    update_out: 'La version %1 est sortie',
+    update_out_tip: "Une version plus récente de FT Station est sortie. Cliquez pour voir les nouveautés et comment l'obtenir.",
+    update_yours: 'FT Station %1 est sorti. Vous avez la version %2.',
+    update_this: 'Vous avez FT Station %1.',
+    update_check_asking: 'Recherche de la version la plus récente…',
+    update_check_newest: "C'est la version la plus récente.",
+    update_check_no_answer: 'Pas de réponse sur la version la plus récente. Réessayez plus tard.',
+    update_notes: 'Nouveautés :',
+    update_install: 'Mettre à jour',
+    update_install_tip: "Télécharge le programme d'installation de cette version, le vérifie et le lance. FT Station se ferme et redémarre.",
+    update_skip: 'Ignorer cette version',
+    update_skip_tip: 'Ne plus signaler cette version. Une version plus récente sera signalée de nouveau.',
+    update_way_system: "Il n'y a pas de programme d'installation pour ce système : téléchargez l'archive et décompressez-la à la place du programme.",
+    update_way_unpacked: "Cette copie a été décompressée d'une archive, pas installée : téléchargez l'archive et décompressez-la à la place du programme.",
+    update_way_arguments: "Cette copie a été lancée avec ses propres arguments, qu'une mise à jour ne garderait pas : téléchargez le programme d'installation et lancez-le.",
+    update_way_no_file: "Cette publication n'a pas de fichier pour ce système.",
+    update_page: 'Page de la publication',
+    update_step_downloading: 'Téléchargement : %1 sur %2 Mo',
+    update_step_verifying: 'Vérification du téléchargement…',
+    update_step_installing: "Le programme d'installation est en cours. FT Station se ferme et redémarre.",
+    update_failed_tx_enabled: 'Pas de mise à jour : "%1" est activé. Désactivez-le d\'abord.',
+    update_failed_tuning: 'Pas de mise à jour : "%1" est activé. Désactivez-le d\'abord.',
+    update_failed_test_ptt: 'Pas de mise à jour : "%1" est activé. Désactivez-le d\'abord.',
+    update_failed_transmitting: 'Pas de mise à jour : la station émet.',
+    update_failed_qso: "Pas de mise à jour : un QSO est en cours et n'est pas encore dans le log.",
+    update_failed_download: "Le programme d'installation n'a pas pu être téléchargé.",
+    update_failed_mismatch: "Ce qui a été téléchargé n'est pas le fichier de cette publication. Rien n'en a été gardé.",
+    update_failed_disk: "Le programme d'installation n'a pas pu être écrit dans le dossier de configuration.",
+    update_failed_launch: "Le programme d'installation n'a pas pu être lancé.",
     colors: 'Couleurs', decode_highlighting: 'Mise en évidence des décodages',
     kind_cq: 'CQ dans le message', kind_my_call: 'Mon indicatif dans le message', kind_tx: 'Message émis',
     kind_dxcc: 'Nouveau DXCC', kind_dxcc_band: 'Nouveau DXCC sur la bande',
@@ -2701,6 +2925,38 @@ const STRINGS = {
     backed_up_none: 'brak',
     downloading: 'Pobieranie…',
     after_restart: 'W użyciu od następnego uruchomienia programu.',
+    check_updates_now: 'Sprawdź aktualizacje teraz',
+    check_updates_daily: 'Sprawdzaj aktualizacje raz dziennie',
+    update_title: 'Aktualizacja',
+    update_out: 'Wyszła wersja %1',
+    update_out_tip: 'Wyszła nowsza wersja FT Station. Naciśnij, aby zobaczyć, co nowego i jak ją pobrać.',
+    update_yours: 'Wyszedł FT Station %1. Masz wersję %2.',
+    update_this: 'Masz FT Station %1.',
+    update_check_asking: 'Pytanie o najnowszą wersję…',
+    update_check_newest: 'To najnowsza wersja.',
+    update_check_no_answer: 'Brak odpowiedzi o najnowszej wersji. Spróbuj później.',
+    update_notes: 'Co nowego:',
+    update_install: 'Aktualizuj',
+    update_install_tip: 'Pobiera instalator tej wersji, sprawdza go i uruchamia. FT Station zamknie się i uruchomi ponownie.',
+    update_skip: 'Pomiń tę wersję',
+    update_skip_tip: 'Nie przypominaj więcej o tej wersji. O nowszej program powie ponownie.',
+    update_way_system: 'Dla tego systemu nie ma instalatora: pobierz archiwum i rozpakuj je w miejsce programu.',
+    update_way_unpacked: 'Ta kopia została rozpakowana z archiwum, a nie zainstalowana: pobierz archiwum i rozpakuj je w miejsce programu.',
+    update_way_arguments: 'Ta kopia została uruchomiona z własnymi argumentami, których aktualizacja by nie zachowała: pobierz instalator i uruchom go.',
+    update_way_no_file: 'To wydanie nie ma pliku dla tego systemu.',
+    update_page: 'Strona wydania',
+    update_step_downloading: 'Pobieranie: %1 z %2 MB',
+    update_step_verifying: 'Sprawdzanie pobranego pliku…',
+    update_step_installing: 'Instalator działa. FT Station zamknie się i uruchomi ponownie.',
+    update_failed_tx_enabled: 'Nie zaktualizowano: "%1" jest włączone. Najpierw je wyłącz.',
+    update_failed_tuning: 'Nie zaktualizowano: "%1" jest włączone. Najpierw je wyłącz.',
+    update_failed_test_ptt: 'Nie zaktualizowano: "%1" jest włączone. Najpierw je wyłącz.',
+    update_failed_transmitting: 'Nie zaktualizowano: stacja nadaje.',
+    update_failed_qso: 'Nie zaktualizowano: trwa QSO, którego nie ma jeszcze w logu.',
+    update_failed_download: 'Nie udało się pobrać instalatora.',
+    update_failed_mismatch: 'Pobrany plik nie jest plikiem tego wydania. Nic z niego nie zachowano.',
+    update_failed_disk: 'Nie udało się zapisać instalatora w folderze konfiguracji.',
+    update_failed_launch: 'Nie udało się uruchomić instalatora.',
     colors: 'Kolory', decode_highlighting: 'Wyróżnianie dekodowań',
     kind_cq: 'CQ w wiadomości', kind_my_call: 'Mój znak w wiadomości', kind_tx: 'Nadana wiadomość',
     kind_dxcc: 'Nowe DXCC', kind_dxcc_band: 'Nowe DXCC na paśmie',
@@ -3048,6 +3304,38 @@ const STRINGS = {
     backed_up_none: 'geen',
     downloading: 'Downloaden…',
     after_restart: 'In gebruik vanaf de volgende start van het programma.',
+    check_updates_now: 'Nu op updates controleren',
+    check_updates_daily: 'Eenmaal per dag op updates controleren',
+    update_title: 'Update',
+    update_out: 'Versie %1 is uit',
+    update_out_tip: 'Er is een nieuwere versie van FT Station uit. Klik om te zien wat er nieuw is en hoe u die krijgt.',
+    update_yours: 'FT Station %1 is uit. U hebt %2.',
+    update_this: 'U hebt FT Station %1.',
+    update_check_asking: 'Vraagt naar de nieuwste versie…',
+    update_check_newest: 'Dit is de nieuwste versie.',
+    update_check_no_answer: 'Geen antwoord over de nieuwste versie. Probeer het later opnieuw.',
+    update_notes: 'Wat is er nieuw:',
+    update_install: 'Bijwerken',
+    update_install_tip: 'Downloadt het installatieprogramma van deze versie, controleert het en start het. FT Station sluit en start opnieuw.',
+    update_skip: 'Deze versie overslaan',
+    update_skip_tip: 'Deze versie niet meer melden. Een nieuwere wordt weer gemeld.',
+    update_way_system: 'Voor dit systeem is er geen installatieprogramma: download het archief en pak het uit op de plaats van het programma.',
+    update_way_unpacked: 'Deze kopie is uit een archief uitgepakt, niet geïnstalleerd: download het archief en pak het uit op de plaats van het programma.',
+    update_way_arguments: 'Deze kopie is met eigen argumenten gestart, die een update niet zou behouden: download het installatieprogramma en voer het uit.',
+    update_way_no_file: 'Deze uitgave heeft geen bestand voor dit systeem.',
+    update_page: 'Pagina van de uitgave',
+    update_step_downloading: 'Downloaden: %1 van %2 MB',
+    update_step_verifying: 'Het gedownloade wordt gecontroleerd…',
+    update_step_installing: 'Het installatieprogramma draait. FT Station sluit en start opnieuw.',
+    update_failed_tx_enabled: 'Niet bijgewerkt: "%1" staat aan. Zet het eerst uit.',
+    update_failed_tuning: 'Niet bijgewerkt: "%1" staat aan. Zet het eerst uit.',
+    update_failed_test_ptt: 'Niet bijgewerkt: "%1" staat aan. Zet het eerst uit.',
+    update_failed_transmitting: 'Niet bijgewerkt: het station zendt.',
+    update_failed_qso: 'Niet bijgewerkt: er loopt een QSO dat nog niet in het log staat.',
+    update_failed_download: 'Het installatieprogramma kon niet worden gedownload.',
+    update_failed_mismatch: 'Het gedownloade is niet het bestand van deze uitgave. Er is niets van bewaard.',
+    update_failed_disk: 'Het installatieprogramma kon niet naar de configuratiemap worden geschreven.',
+    update_failed_launch: 'Het installatieprogramma kon niet worden gestart.',
     colors: 'Kleuren', decode_highlighting: 'Markering van decodes',
     kind_cq: 'CQ in bericht', kind_my_call: 'Mijn call in bericht', kind_tx: 'Verzonden bericht',
     kind_dxcc: 'Nieuwe DXCC', kind_dxcc_band: 'Nieuwe DXCC op band',
@@ -3182,7 +3470,13 @@ function connect() {
   ws.onmessage = (m) => {
     if (typeof m.data !== 'string') { spectrumLine(new Uint8Array(m.data)); return; }
     const msg = JSON.parse(m.data);
-    if (msg && msg.view) { view = msg.view; renderAll(); return; }
+    if (msg && msg.view) {
+      // Another version of the program answers, after an update: its own page, then.
+      if (view && view.version && msg.view.version !== view.version) { location.reload(); return; }
+      view = msg.view;
+      renderAll();
+      return;
+    }
     if (view) event(msg);
   };
   ws.onclose = () => {
@@ -3278,6 +3572,7 @@ function event(msg) {
       break;
     case 'site': view.site = data; renderUaham(); break;
     case 'clock': view.clock = data; renderClock(); break;
+    case 'update': view.update = data; renderUpdate(); break;
     case 'qrz': view.qrz = data; renderQrz(); break;
     case 'heard_by': view.heard_by = data; renderHeardBy(); break;
     // As `View::apply`: the colours of a callsign for the same decodes replace those it had;
@@ -3905,6 +4200,7 @@ function renderAll() {
   renderTx();
   renderUaham();
   renderClock();
+  renderUpdate();
   renderQrz();
   renderHeardBy();
   renderIgnored();
@@ -3964,6 +4260,7 @@ function renderSettings() {
   $('ap').checked = s.decoding.ap;
   $('ap-label').hidden = s.mode !== 'FT8';
   $('agcc').checked = s.decoding.agcc;
+  $('check-updates-daily').checked = s.update.check;
   $('auto-cq').checked = s.automation === 'auto_cq';
   $('auto-call').checked = s.automation === 'auto_call';
   $('auto-queue').checked = s.automation === 'auto_queue';
@@ -4757,6 +5054,79 @@ function renderClock() {
     el.classList.toggle('error', level === 'error');
     el.classList.toggle('warning', level === 'warning');
   }
+}
+
+// A length in bytes as megabytes, to a tenth.
+const megabytes = (bytes) => (bytes / 1e6).toFixed(1);
+
+// An address the engine gives for a browser, on a link; what is not one makes no link.
+function linkTo(a, address) {
+  if (/^https?:\/\//i.test(address || '')) a.href = address;
+  else a.removeAttribute('href');
+}
+
+// "A newer version is out", as the engine says it (`view.update`): the status bar's word of it
+// while there is one, the last of the indicators, and behind that word or "Help" > "Check for
+// updates now" the dialog "Update", as the window has them. What is new is the text of the
+// release's author and is shown as text: the Ukrainian one on a Ukrainian page, the English one
+// on the rest, and the one there is when the release has only one.
+function renderUpdate() {
+  const u = view.update || {};
+  const offer = u.available;
+  const st = $('st-update');
+  st.hidden = !offer;
+  st.textContent = offer ? t('update_out', offer.version) : '';
+  st.title = t('update_out_tip');
+  // In the warning's colour while an update asked for did not happen.
+  st.classList.toggle('warning', !!u.failed);
+
+  $('update-versions').textContent = offer ? t('update_yours', offer.version, view.version) : t('update_this', view.version);
+  const asked = $('update-asked');
+  asked.hidden = !u.check || u.check === 'idle';
+  asked.textContent = asked.hidden ? '' : t('update_check_' + u.check);
+  $('update-offer').hidden = !offer;
+  const install = !!offer && offer.way === 'install';
+  // A step is a word, or a word with what it holds: `{ downloading: { done, total } }`.
+  const step = u.step && (typeof u.step === 'string' ? u.step : Object.keys(u.step)[0]);
+  if (offer) {
+    const notes = offer.notes || {};
+    const [own, other] = lang === 'uk' ? [notes.uk, notes.en] : [notes.en, notes.uk];
+    const news = ((own || '').trim() || other || '').trim();
+    $('update-notes').textContent = news;
+    $('update-notes').hidden = !news;
+    $('update-news').hidden = !news;
+    const way = $('update-way');
+    way.hidden = install;
+    way.textContent = install ? '' : t('update_way_' + offer.way);
+    // The file to fetch by hand, where this copy does not update itself.
+    const file = $('update-file');
+    file.hidden = install || !offer.file;
+    if (offer.file) {
+      file.textContent = `${offer.file.name} (${megabytes(offer.file.size)} MB)`;
+      linkTo(file, offer.file.address);
+    }
+    linkTo($('update-page'), offer.page);
+    const fetched = step === 'downloading' ? u.step.downloading : null;
+    const going = $('update-step');
+    going.hidden = !step;
+    if (fetched) going.textContent = t('update_step_downloading', megabytes(fetched.done), megabytes(fetched.total));
+    else going.textContent = step ? t('update_step_' + step) : '';
+    const bar = $('update-progress');
+    bar.hidden = !fetched;
+    if (fetched) {
+      bar.max = Math.max(fetched.total, 1);
+      bar.value = fetched.done;
+    }
+    // The button that is on, for the sentence that names one.
+    const failed = $('update-failed');
+    failed.hidden = !u.failed;
+    failed.textContent = u.failed ? t('update_failed_' + u.failed, t({ tuning: 'tune', test_ptt: 'test_ptt' }[u.failed] || 'enable_tx')) : '';
+  }
+  // Not under an update to that very version.
+  $('update-install').hidden = !install;
+  $('update-install').disabled = !!step;
+  $('update-skip').hidden = !offer;
+  $('update-skip').disabled = !!step;
 }
 
 // The program's own tab "Heard by": who hears this station, the last half hour, the partner of
@@ -6017,6 +6387,27 @@ function wire() {
     closeDropdown();
     $('about-version').textContent = view.version ? `FT Station ${view.version}` : 'FT Station';
     $('about-dialog').showModal();
+  });
+  // "Help" > "Check for updates now" asks at once, with the answer in "Update"; the status
+  // bar's word of a newer version opens what the engine has said already. "Update" and "Skip
+  // this version" are the operator's word to the engine, which alone says what comes of them.
+  $('check-updates-now').addEventListener('click', () => {
+    closeDropdown();
+    if (!view) return;
+    send('check_update');
+    $('update-dialog').showModal();
+  });
+  // "Check for updates once a day", the window's too.
+  $('check-updates-daily').addEventListener('change', (e) => {
+    if (!view) return;
+    const update = { ...view.settings.update, check: e.target.checked };
+    send({ settings: { ...view.settings, update } });
+  });
+  $('st-update').addEventListener('click', () => $('update-dialog').showModal());
+  $('update-install').addEventListener('click', () => send('install_update'));
+  $('update-skip').addEventListener('click', () => {
+    send('dismiss_update');
+    $('update-dialog').close();
   });
   // "Delete all *.wav && *.c2 files in SaveDir": "Confirm Delete" names the folder.
   $('delete-saved-button').addEventListener('click', () => {

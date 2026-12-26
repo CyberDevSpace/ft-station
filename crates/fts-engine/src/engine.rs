@@ -535,6 +535,9 @@ struct State {
     wspr_warned: u64,
     rig: Option<RigThread>,
     rig_status: RigStatus,
+    /// "Test PTT" put PTT on, and nothing has put it off since. Kept beside
+    /// [`RigStatus::ptt`], which says so only once the transceiver has been told.
+    test_ptt: bool,
     /// The transceiver thread now running, counted from the program's start.
     rig_number: u64,
     /// "Test CAT": settings not kept yet, the transceiver runs with in place of the settings' own.
@@ -889,6 +892,7 @@ impl State {
             wspr_warned: 0,
             rig: None,
             rig_status: RigStatus::default(),
+            test_ptt: false,
             rig_number: 0,
             rig_test: None,
             hamlib: None,
@@ -1335,12 +1339,16 @@ impl State {
                     self.start_rig();
                 }
             }
-            // Not over the PTT of a transmission or of Tune: those end by their own way.
+            // Not over the PTT of a transmission or of Tune: those end by their own way. And not
+            // on once the installer of a newer version runs.
             EngineCommand::TestPtt(on) => {
+                let refused = on && self.installing();
                 if !self.keyed()
+                    && !refused
                     && let Some(rig) = &self.rig
                 {
                     rig.ptt(on);
+                    self.test_ptt = on;
                 }
             }
             EngineCommand::ListDevices => {
@@ -3482,6 +3490,13 @@ impl State {
     }
 
     fn transmit(&mut self, period: i64, text: String) {
+        // The installer of a newer version runs and the program is about to end: no message
+        // goes out that its end would cut, whoever asked for it. "Enable Tx" goes off.
+        if self.installing() {
+            self.stop();
+            self.qso_status();
+            return;
+        }
         // The automaton has no partner of an excluded country; a text of the operator's own can
         // still name one, and it does not go out. "Enable Tx" goes off, as at the WSPR guard
         // band.
@@ -3652,6 +3667,7 @@ impl State {
         }
         self.end_tx();
         self.end_tune();
+        self.test_ptt = false;
         // PTT went off above: nothing is held past a halt.
         if self.ptt_tail.take().is_some() {
             self.update_split();
@@ -3662,6 +3678,10 @@ impl State {
     /// so the sound card is open and recordings stop; PTT goes on, and the tone follows as a
     /// transmission's audio follows its PTT.
     fn tune(&mut self) {
+        // Nor does Tune begin once the installer of a newer version runs.
+        if self.installing() {
+            return;
+        }
         if self.tune.is_some() {
             return;
         }
@@ -4054,6 +4074,7 @@ impl State {
         self.rig = None;
         self.rig_number += 1;
         self.rig_status = RigStatus::default();
+        self.test_ptt = false;
         self.events.send(EngineEvent::Rig(RigStatus::default()));
         self.split_sent = None;
         let settings = self
@@ -4396,6 +4417,14 @@ impl State {
         }
     }
 
+    /// The installer of a newer version has been started and the program is about to end
+    /// ([`EngineEvent::Quit`]). From then on nothing begins a transmission: not a message
+    /// ([`State::transmit`]), not Tune, not "Test PTT". Rule 5: the installer closes the program
+    /// whenever it gets to it, and a transmission begun in that moment would be cut by it.
+    fn installing(&self) -> bool {
+        self.update_status.step == Some(UpdateStep::Installing)
+    }
+
     /// What an update would interrupt, if anything: it ends the program. The one place that is
     /// asked, when the operator says "Update" and again before the installer is started.
     /// Rule 5 comes first: the transmitter is the operator's, and a QSO is not cut.
@@ -4407,6 +4436,8 @@ impl State {
             Some(UpdateFailure::Transmitting)
         } else if self.qso.tx_enabled() {
             Some(UpdateFailure::TxEnabled)
+        } else if self.test_ptt {
+            Some(UpdateFailure::TestPtt)
         } else if self.qso.partner().is_some_and(in_qso) {
             Some(UpdateFailure::Qso)
         } else {
@@ -4447,6 +4478,11 @@ impl State {
             .unwrap_or(&self.settings.rig)
             .halt_swr;
         let high = swr(&status).filter(|_| halt_swr && swr(&self.rig_status).is_none());
+        // PTT that is off with all it was asked for carried out is off: a transmission since
+        // has ended with it, or CAT failed.
+        if !status.ptt && self.rig.as_ref().is_some_and(|r| r.sent() == done) {
+            self.test_ptt = false;
+        }
         self.rig_status = status.clone();
         if failed && self.keyed() {
             self.operator(Command::Stop);
@@ -10555,6 +10591,156 @@ United States:            05:  08:  NA:   37.60:    91.87:     5.0:  K:
                 .iter()
                 .all(|a| *a == format!("GET {at} HTTP/1.1"))
         );
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    /// Rule 5: once the installer of a newer version has been started the program is about to
+    /// end, and no transmission begins in what is left of it: "Enable Tx" brings no message onto
+    /// the air and goes off, Tune does not start, "Test PTT" does not key the transceiver. All
+    /// three do before that.
+    #[test]
+    fn no_transmission_begins_once_the_installer_runs() {
+        let dir = temp_dir("engine-update-no-tx");
+        let releases = Releases::start();
+        let installer = b"the installer of the release";
+        let version = newer(1);
+        releases.publish(&manifest(&version, installer));
+        releases.put(&format!("/download/v{version}/{SETUP}"), installer);
+        let (mut state, rx, ev_rx) = updating(&dir, &releases, INSTALLED);
+        let (port, log) = crate::rig::tests::fake_rigctld(false);
+        let rig = settings::Rig {
+            kind: RigKind::Rigctld,
+            port,
+            ptt: PttMethod::Cat,
+            ..state.settings.rig.clone()
+        };
+        state.command(EngineCommand::Settings(Box::new(Settings {
+            rig,
+            ..state.settings.clone()
+        })));
+        pump(&mut state, &rx, |s| s.rig_status.connected);
+        state.command(EngineCommand::CheckUpdate);
+        pump(&mut state, &rx, answered);
+        // CQ in the period after this one, and in every second one after it.
+        let period = state.timing.period_at(now_ms() as i64);
+        state.command(EngineCommand::Select(Tx::Tx6));
+        state.command(EngineCommand::TxFirst((period + 1).rem_euclid(2) == 0));
+        let keyed = |log: &std::sync::Mutex<Vec<String>>| {
+            let told = crate::rig::tests::commands(log);
+            told.iter().filter(|c| *c == "T 1").count()
+        };
+
+        // Before the installer: a message goes out, Tune starts, "Test PTT" keys.
+        state.command(EngineCommand::EnableTx);
+        state.slot(period + 1);
+        assert!(state.tx.is_some() && state.qso.tx_enabled());
+        state.command(EngineCommand::HaltTx);
+        state.command(EngineCommand::Tune(true));
+        assert!(state.tune.is_some());
+        state.command(EngineCommand::Tune(false));
+        state.ptt_tail = None;
+        state.command(EngineCommand::TestPtt(true));
+        pump(&mut state, &rx, |s| s.rig_status.ptt);
+        state.command(EngineCommand::TestPtt(false));
+        pump(&mut state, &rx, |s| !s.rig_status.ptt);
+        assert_eq!(keyed(&log), 1);
+        assert_eq!(state.holds_update(), None);
+
+        state.command(EngineCommand::InstallUpdate);
+        pump(&mut state, &rx, fetched);
+        assert_eq!(state.update_status.step, Some(UpdateStep::Installing));
+        assert_eq!(started().len(), 1);
+        let _ = ev_rx.try_iter().count();
+
+        // After it: nothing of the three.
+        state.command(EngineCommand::EnableTx);
+        state.slot(period + 3);
+        assert!(state.tx.is_none(), "no message goes out");
+        assert!(!state.qso.tx_enabled(), "and \"Enable Tx\" is off");
+        state.command(EngineCommand::Tune(true));
+        assert!(state.tune.is_none(), "Tune does not start");
+        state.command(EngineCommand::TestPtt(true));
+        let on_air = ev_rx.try_iter().any(|e| match e {
+            EngineEvent::Transmit(_) => true,
+            EngineEvent::Tuning(t) => t.is_some(),
+            _ => false,
+        });
+        assert!(!on_air, "nothing was said to go on the air");
+        // The transceiver has carried out all it was asked: PTT went on the once, before.
+        let sent = state.rig.as_ref().map_or(0, RigThread::sent);
+        loop {
+            let input = rx.recv_timeout(Duration::from_secs(10)).unwrap();
+            let done = matches!(&input, Input::Rig(_, _, done) if *done == sent);
+            state.input(input);
+            if done {
+                break;
+            }
+        }
+        assert!(!state.rig_status.ptt);
+        drop(state);
+        assert_eq!(keyed(&log), 1, "PTT was not asked for again");
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    /// "Test PTT" holds the transceiver keyed: no update begins over it, and none goes on to
+    /// the installer when it was pressed while the installer was fetched, whether or not the
+    /// transceiver has said by then that PTT is on.
+    #[test]
+    fn an_update_waits_for_test_ptt_to_go_off() {
+        let dir = temp_dir("engine-update-test-ptt");
+        let releases = Releases::start();
+        let installer = b"the installer of the release";
+        let version = newer(1);
+        releases.publish(&manifest(&version, installer));
+        releases.put(&format!("/download/v{version}/{SETUP}"), installer);
+        let (mut state, rx, ev_rx) = updating(&dir, &releases, INSTALLED);
+        let (port, _log) = crate::rig::tests::fake_rigctld(false);
+        let rig = settings::Rig {
+            kind: RigKind::Rigctld,
+            port,
+            ptt: PttMethod::Cat,
+            ..state.settings.rig.clone()
+        };
+        state.command(EngineCommand::Settings(Box::new(Settings {
+            rig,
+            ..state.settings.clone()
+        })));
+        pump(&mut state, &rx, |s| s.rig_status.connected);
+        state.command(EngineCommand::CheckUpdate);
+        pump(&mut state, &rx, answered);
+
+        // Pressed, and not yet carried out; and then on.
+        state.command(EngineCommand::TestPtt(true));
+        assert!(!state.rig_status.ptt);
+        assert_eq!(state.holds_update(), Some(UpdateFailure::TestPtt));
+        pump(&mut state, &rx, |s| s.rig_status.ptt);
+        state.command(EngineCommand::InstallUpdate);
+        assert_eq!(state.update_status.step, None);
+        assert_eq!(state.update_status.failed, Some(UpdateFailure::TestPtt));
+        state.command(EngineCommand::TestPtt(false));
+        assert_eq!(state.holds_update(), None);
+        pump(&mut state, &rx, |s| !s.rig_status.ptt);
+        // "Halt Tx" puts it off as well.
+        state.command(EngineCommand::TestPtt(true));
+        pump(&mut state, &rx, |s| s.rig_status.ptt);
+        state.command(EngineCommand::HaltTx);
+        assert_eq!(state.holds_update(), None);
+        pump(&mut state, &rx, |s| !s.rig_status.ptt);
+
+        // Pressed while the installer is fetched: it is not started.
+        state.command(EngineCommand::InstallUpdate);
+        assert!(state.update_status.step.is_some());
+        state.command(EngineCommand::TestPtt(true));
+        pump(&mut state, &rx, fetched);
+        assert_eq!(state.update_status.step, None);
+        assert_eq!(state.update_status.failed, Some(UpdateFailure::TestPtt));
+        assert!(started().is_empty());
+        assert!(!told(&ev_rx).contains(&EngineEvent::Quit));
+
+        // A transceiver connected anew is not keyed.
+        state.start_rig();
+        assert_eq!(state.holds_update(), None);
+        drop(state);
         let _ = fs::remove_dir_all(&dir);
     }
 
