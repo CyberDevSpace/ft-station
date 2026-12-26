@@ -44,6 +44,7 @@ pub mod site;
 pub mod sntp;
 mod time;
 pub mod udp;
+pub mod update;
 pub mod view;
 
 pub use api::{EngineCommand, EngineEvent};

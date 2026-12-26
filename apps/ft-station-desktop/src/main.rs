@@ -67,6 +67,9 @@ fn main() -> ExitCode {
         config_dir: args.config_dir,
         cty_fallbacks: fts_engine::settings::cty_files(),
         speaker: true,
+        // No newer version is asked for until the window can tell of one, and closes when the
+        // engine says so: `Some(fts_engine::update::Updates::of(Build::Desktop))` then.
+        updates: None,
     }) {
         Ok(started) => started,
         Err(e) => {

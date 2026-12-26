@@ -38,6 +38,9 @@ fn kind(c: &EngineCommand) -> &'static str {
         EngineCommand::ListRigs => "list_rigs",
         EngineCommand::UpdateHamlib => "update_hamlib",
         EngineCommand::RevertHamlibUpdate => "revert_hamlib_update",
+        EngineCommand::CheckUpdate => "check_update",
+        EngineCommand::DismissUpdate => "dismiss_update",
+        EngineCommand::InstallUpdate => "install_update",
         EngineCommand::TestCat(_) => "test_cat",
         EngineCommand::TestPtt(_) => "test_ptt",
         EngineCommand::Monitor(_) => "monitor",
@@ -91,8 +94,10 @@ fn kind(c: &EngineCommand) -> &'static str {
 }
 
 /// All but `shutdown`, the window closing, which the engine ends with; `activity`, which every
-/// key and click sends ([`a_key_or_a_click_tells_the_engine_the_operator_is_there`]); and
-/// `notice`, which the server of the web page sends beside the window (`main.rs`).
+/// key and click sends ([`a_key_or_a_click_tells_the_engine_the_operator_is_there`]);
+/// `notice`, which the server of the web page sends beside the window (`main.rs`); and
+/// `check_update`, `dismiss_update` and `install_update`, which wait for the window to tell of
+/// a newer version: nothing in it does yet, and the engine is not told to ask for one.
 const FROM_THE_WINDOW: [&str; 52] = [
     "settings",
     "qrz_password",

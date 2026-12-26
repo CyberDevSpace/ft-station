@@ -163,6 +163,8 @@ pub struct Settings {
     pub site: Site,
     /// The web build's page. The window build has none and keeps this as it finds it.
     pub web: Web,
+    /// "Check for updates", and the newer version whose notice the operator closed.
+    pub update: Update,
     /// The QRZ.com account; its password is set with `EngineCommand::QrzPassword`.
     pub qrz_user: String,
     pub filter: Filter,
@@ -218,6 +220,7 @@ impl Default for Settings {
             psk_reporter: PskReporter::default(),
             site: Site::default(),
             web: Web::default(),
+            update: Update::default(),
             qrz_user: String::new(),
             filter: Filter::default(),
             cty_file: None,
@@ -948,6 +951,28 @@ pub struct Web {
     pub names: Vec<String>,
 }
 
+/// "A newer version is out" ([`crate::update`]).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Update {
+    /// "Check for updates": once a day the program asks the project's releases whether a newer
+    /// version is out, saying its own version and nothing of the operator. On by default.
+    pub check: bool,
+    /// The version whose notice the operator closed (`EngineCommand::DismissUpdate`): it is not
+    /// announced again, a newer one is. Empty for none. Only that command and "check now"
+    /// change it: new settings keep the one there is.
+    pub dismissed: String,
+}
+
+impl Default for Update {
+    fn default() -> Self {
+        Update {
+            check: true,
+            dismissed: String::new(),
+        }
+    }
+}
+
 /// The country filter (`fts_core::filter`): two lists of DXCC entities, by primary prefix (`UR`,
 /// `JA`, `K`), each with its switch, so that one is set once and the other turned on and off
 /// beside it; and the continents. A country is on one list at most ([`Filter::tidy`]).
@@ -1236,6 +1261,12 @@ mod tests {
             s.dark_style,
             "the look the program had before it had a choice"
         );
+        let update = &s.update;
+        assert!(
+            update.check,
+            "a newer version is asked for until told not to"
+        );
+        assert_eq!(update.dismissed, "", "and no notice was closed");
     }
 
     /// The ADIF broadcast keeps the key it was first written under, so a file of an earlier

@@ -24,6 +24,8 @@ pub use fts_core::highlight::Colours;
 pub use fts_core::marks::{Doubt, Marks};
 pub use fts_core::message::is_callsign;
 pub use fts_core::qso::{Automation, Tx};
+/// What is new in a release, and what a copy of the program can do about one.
+pub use fts_core::release::{Notes, Way};
 
 use crate::settings::{Rig, Settings, Waterfall};
 
@@ -46,6 +48,18 @@ pub enum EngineCommand {
     UpdateHamlib,
     /// "Revert Update": the library the update replaced, from the next start.
     RevertHamlibUpdate,
+    /// "Check now": the newest release is asked for at once, whatever "check for updates"
+    /// says, and a newer version is announced again even if its notice was closed. How it goes
+    /// comes as [`EngineEvent::Update`].
+    CheckUpdate,
+    /// The notice of the newer version is closed: that version is not announced again, a
+    /// newer one is.
+    DismissUpdate,
+    /// "Update", where this copy can ([`Way::Install`]): the installer of the newer version is
+    /// fetched, checked and started, and the engine says [`EngineEvent::Quit`]. Only the
+    /// operator's word starts it. Refused while "Enable Tx" is on, the station transmits or
+    /// tunes, or a QSO is in progress: [`UpdateStatus::failed`] says which.
+    InstallUpdate,
     /// "Test CAT": the transceiver run with these settings, not kept yet, in place of the
     /// settings' own; how it goes comes as [`EngineEvent::Rig`]. `None` puts the settings' own
     /// back, as closing the settings does; new settings end the test too.
@@ -272,10 +286,105 @@ pub enum EngineEvent {
     FreeChoice(FreeChoice),
     /// The recordings given to [`EngineCommand::Playback`] have all been decoded.
     PlaybackDone,
+    /// "A newer version is out": whether there is one, what this copy can do about it, and how
+    /// an update goes.
+    Update(UpdateStatus),
+    /// The installer of the newer version has been started and waits for the program to end:
+    /// the application closes, as by its own "Exit", and the installer starts it again.
+    Quit,
     /// Something the operator should know.
     Notice(Notice),
     /// The engine has ended.
     Stopped,
+}
+
+/// "A newer version is out", and how updating to it goes.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct UpdateStatus {
+    /// How asking for the newest release went the last time.
+    pub check: UpdateCheck,
+    /// The newer version there is, until the operator closes its notice.
+    pub available: Option<UpdateOffer>,
+    /// The update under way.
+    pub step: Option<UpdateStep>,
+    /// Why the update last asked for did not happen: gone when one is asked for again.
+    pub failed: Option<UpdateFailure>,
+}
+
+/// How asking for the newest release went.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum UpdateCheck {
+    /// Nothing to say: it was not asked for yet, or a newer version is out.
+    #[default]
+    Idle,
+    /// It is being asked for.
+    Asking,
+    /// It is no newer than this copy.
+    Newest,
+    /// "Check now" had no answer, or none that reads. The program's own question, once a day,
+    /// says nothing then and is asked again later.
+    NoAnswer,
+}
+
+/// A newer version, and what this copy can do about it.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct UpdateOffer {
+    /// The version that is out; this copy's is [`View::version`](crate::View::version).
+    pub version: String,
+    /// What is new in it, in English and in Ukrainian, as its author wrote it: to be shown as
+    /// text.
+    pub notes: Notes,
+    /// Update with one press ([`EngineCommand::InstallUpdate`]), or only fetch `file` by hand,
+    /// and why.
+    pub way: Way,
+    /// The file of the release that is this copy's own; none with [`Way::NoFile`].
+    pub file: Option<UpdateFile>,
+    /// The release's page, for a browser.
+    pub page: String,
+}
+
+/// A file of a release: its name, where a browser fetches it from, and its length, bytes.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct UpdateFile {
+    pub name: String,
+    pub address: String,
+    pub size: u64,
+}
+
+/// How far an update has got.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum UpdateStep {
+    /// The installer is being fetched: bytes so far, of how many.
+    Downloading { done: u64, total: u64 },
+    /// What came is being checked against the release's size and SHA256.
+    Verifying,
+    /// The installer is running: the program ends ([`EngineEvent::Quit`]) and is started again.
+    Installing,
+}
+
+/// Why an update did not happen.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum UpdateFailure {
+    /// Refused: "Enable Tx" is on.
+    TxEnabled,
+    /// Refused: a transmission is under way.
+    Transmitting,
+    /// Refused: Tune is on.
+    Tuning,
+    /// Refused: a QSO is in progress, with a report sent or received and not in the log yet.
+    Qso,
+    /// The installer could not be fetched.
+    Download,
+    /// What came is not the release's file, by its size or its SHA256. Nothing of it is kept.
+    Mismatch,
+    /// The installer could not be written to the configuration folder.
+    Disk,
+    /// The installer could not be started.
+    Launch,
 }
 
 /// A DXCC entity of `cty.dat`, as the list of the country filter shows it.
@@ -988,6 +1097,9 @@ mod tests {
             },
             EngineCommand::Waterfall(Waterfall::default()),
             EngineCommand::RescanLog,
+            EngineCommand::CheckUpdate,
+            EngineCommand::DismissUpdate,
+            EngineCommand::InstallUpdate,
         ];
         for c in commands {
             let json = serde_json::to_string(&c).unwrap();
@@ -1017,6 +1129,97 @@ mod tests {
             serde_json::to_string(&EngineEvent::Listening(Listening::SoundCard)).unwrap(),
             r#"{"listening":"sound_card"}"#
         );
+    }
+
+    /// "A newer version is out" goes to a page as data: every word of it is one of a few.
+    #[test]
+    fn an_update_goes_to_json_as_data() {
+        let status = UpdateStatus {
+            check: UpdateCheck::NoAnswer,
+            available: Some(UpdateOffer {
+                version: "0.2.0".into(),
+                notes: Notes {
+                    en: "What is new.".into(),
+                    uk: "Що нового.".into(),
+                },
+                way: Way::Install,
+                file: Some(UpdateFile {
+                    name: "setup.exe".into(),
+                    address: "https://example.org/setup.exe".into(),
+                    size: 7,
+                }),
+                page: "https://example.org/v0.2.0".into(),
+            }),
+            step: Some(UpdateStep::Downloading { done: 3, total: 7 }),
+            failed: Some(UpdateFailure::TxEnabled),
+        };
+        let event = EngineEvent::Update(status);
+        let json = serde_json::to_string(&event).unwrap();
+        assert_eq!(
+            json,
+            concat!(
+                r#"{"update":{"check":"no_answer","available":{"version":"0.2.0","#,
+                r#""notes":{"en":"What is new.","uk":"Що нового."},"way":"install","#,
+                r#""file":{"name":"setup.exe","address":"https://example.org/setup.exe","size":7},"#,
+                r#""page":"https://example.org/v0.2.0"},"#,
+                r#""step":{"downloading":{"done":3,"total":7}},"failed":"tx_enabled"}}"#
+            )
+        );
+        assert_eq!(serde_json::from_str::<EngineEvent>(&json).unwrap(), event);
+        let words = |values: &[serde_json::Value]| {
+            let words = values.iter().map(|v| v.as_str().unwrap().to_string());
+            words.collect::<Vec<_>>()
+        };
+        let to = |v| serde_json::to_value(v).unwrap();
+        let checks = [
+            UpdateCheck::Idle,
+            UpdateCheck::Asking,
+            UpdateCheck::Newest,
+            UpdateCheck::NoAnswer,
+        ];
+        assert_eq!(
+            words(&checks.map(to)),
+            ["idle", "asking", "newest", "no_answer"]
+        );
+        let to = |v| serde_json::to_value(v).unwrap();
+        let steps = [UpdateStep::Verifying, UpdateStep::Installing];
+        assert_eq!(words(&steps.map(to)), ["verifying", "installing"]);
+        let to = |v| serde_json::to_value(v).unwrap();
+        let failures = [
+            UpdateFailure::TxEnabled,
+            UpdateFailure::Transmitting,
+            UpdateFailure::Tuning,
+            UpdateFailure::Qso,
+            UpdateFailure::Download,
+            UpdateFailure::Mismatch,
+            UpdateFailure::Disk,
+            UpdateFailure::Launch,
+        ];
+        assert_eq!(
+            words(&failures.map(to)),
+            [
+                "tx_enabled",
+                "transmitting",
+                "tuning",
+                "qso",
+                "download",
+                "mismatch",
+                "disk",
+                "launch"
+            ]
+        );
+        assert_eq!(
+            serde_json::to_string(&EngineEvent::Quit).unwrap(),
+            r#""quit""#
+        );
+        // A page's three words for it.
+        for (word, command) in [
+            ("check_update", EngineCommand::CheckUpdate),
+            ("dismiss_update", EngineCommand::DismissUpdate),
+            ("install_update", EngineCommand::InstallUpdate),
+        ] {
+            assert_eq!(serde_json::to_value(&command).unwrap(), word);
+        }
     }
 
     #[test]

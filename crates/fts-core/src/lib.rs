@@ -16,6 +16,7 @@ pub mod ignore;
 pub mod marks;
 pub mod message;
 pub mod qso;
+pub mod release;
 pub mod slots;
 pub mod squares;
 

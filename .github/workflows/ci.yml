@@ -2,9 +2,11 @@ name: CI
 
 # Every push and pull request runs the gate of the machine of development, and builds, tests and
 # packs both programs for the six targets of the release: the archives, and the Windows
-# installers, installed and uninstalled on their own architecture. A tag vX.Y.Z, the version in
-# Cargo.toml, leaves a draft release of the files of its own run: what was tested is what is
-# given out, and publishing the draft is the owner's click.
+# installers, installed, updated and uninstalled on their own architecture. A tag vX.Y.Z, the
+# version in Cargo.toml, leaves a draft release of the files of its own run: what was tested is
+# what is given out, and publishing the draft is the owner's click. With the files goes
+# manifest.json, by which the programs already installed tell of the newer version: its notes
+# are release-notes.md.
 
 on:
   push:
@@ -27,6 +29,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
+      # What a release tells the programs of itself: its manifest is composed as their reader is
+      # tested on it, checked as the release job checks it, and release-notes.md has the notes
+      # of the version in Cargo.toml, so that a version without its notes is seen here, not at
+      # its tag.
+      - name: The release's manifest and notes
+        run: python3 .github/scripts/manifest.py selftest
       # rustup reads rust-toolchain.toml: the compiler, Clippy and rustfmt are those of the machine
       # the program is developed on.
       - name: Rust, as rust-toolchain.toml names it
@@ -178,7 +186,10 @@ jobs:
           if ($LASTEXITCODE) { throw "ISCC ended with $LASTEXITCODE" }
       # The installer as an operator runs it, without its wizard: for this user alone, the window
       # only, into a folder of their choice; then for all users, both programs, where it puts
-      # them, and once more over them as an update. Nothing is left after uninstalling.
+      # them, and once more over them as an update. Over each of the two it is also run as the
+      # programs run it to update themselves (crates/fts-engine/src/update.rs), with no folder,
+      # no programs and no users named: it keeps those of the installation it finds, and starts
+      # again the program that asked, and only that. Nothing is left after uninstalling.
       - name: Install, update and uninstall
         if: matrix.setup
         shell: pwsh
@@ -212,6 +223,16 @@ jobs:
           Present ($files | ForEach-Object { Join-Path $dir $_ })
           Present @("$menu\FT Station.lnk", "$desktop\FT Station.lnk")
           Absent @("$dir\ft-station-web.exe", "$menu\FT Station Web.lnk")
+          # a program's own update: a file that went missing is back in the folder the operator
+          # chose, the web program is still not installed, and nothing is where Setup would put
+          # a new installation; no program is started when none is named
+          Remove-Item -LiteralPath "$dir\cty.dat"
+          Run $setup ($silent + @("/SP-"))
+          Present ($files | ForEach-Object { Join-Path $dir $_ })
+          Present @("$menu\FT Station.lnk", "$desktop\FT Station.lnk")
+          Absent @("$dir\ft-station-web.exe", "$dir\unins001.exe", "$menu\FT Station Web.lnk")
+          Absent @("$env:LOCALAPPDATA\Programs\FT Station", "$env:ProgramFiles\FT Station")
+          if (Get-Process ft-station-desktop, ft-station-web -ErrorAction SilentlyContinue) { throw "a program was started that nobody named" }
           Uninstall $dir
           Absent @($menu, "$desktop\FT Station.lnk")
 
@@ -233,6 +254,21 @@ jobs:
           $web.WaitForExit()
           Run $setup ($silent + @("/ALLUSERS"))
           Present (($files + "ft-station-web.exe") | ForEach-Object { Join-Path $dir $_ })
+          # the web program's own update: Setup finds the installation for all users by itself,
+          # puts back a file that went missing, and starts the web program again, not the window
+          Remove-Item -LiteralPath "$dir\cty.dat"
+          Run $setup ($silent + @("/SP-", "/RELAUNCH=web"))
+          Present (($files + "ft-station-web.exe") | ForEach-Object { Join-Path $dir $_ })
+          Absent @("$dir\unins001.exe", "$env:LOCALAPPDATA\Programs\FT Station")
+          $again = $null
+          for ($i = 0; -not $again -and $i -lt 30; $i++) {
+            $again = Get-Process ft-station-web -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq "$dir\ft-station-web.exe" }
+            if (-not $again) { Start-Sleep 1 }
+          }
+          if (-not $again) { Get-Content $log; throw "the update did not start ft-station-web again" }
+          if (Get-Process ft-station-desktop -ErrorAction SilentlyContinue) { throw "the update started the window, which did not ask for it" }
+          $again | Stop-Process
+          $again | ForEach-Object { $_.WaitForExit() }
           Uninstall $dir
           Absent @($menu, "$desktop\FT Station.lnk")
       - name: The installer's SHA256
@@ -277,6 +313,12 @@ jobs:
           files=("${archives[@]}" "${setups[@]}" hamlib-*.tar.gz libusb-*.tar.bz2)
           sha256sum "${files[@]}" > SHA256SUMS
           cat SHA256SUMS
+          # What the programs read to tell of this version: the notes of release-notes.md, and
+          # the archives and installers by the sizes and sums given out here. The programs see
+          # it once the draft is published and is the latest release.
+          python3 ../.github/scripts/manifest.py compose . "${GITHUB_REF_NAME#v}"
+          python3 ../.github/scripts/manifest.py check . "${GITHUB_REF_NAME#v}"
+          cat manifest.json
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft \
             --title "FT Station $GITHUB_REF_NAME" --notes "The notes are written before the draft is published." \
-            "${files[@]}" SHA256SUMS
+            "${files[@]}" SHA256SUMS manifest.json

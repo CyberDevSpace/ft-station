@@ -74,6 +74,9 @@ pub struct View {
     /// The panel "Heard by".
     #[serde(default)]
     pub heard_by: HeardBy,
+    /// "A newer version is out", and how updating to it goes.
+    #[serde(default)]
+    pub update: UpdateStatus,
     /// The callsigns the programs on UDP asked to be coloured.
     pub highlights: Vec<Highlight>,
     pub band_activity: VecDeque<DecodeEvent>,
@@ -99,6 +102,7 @@ impl Default for View {
             rigs: None,
             listening: Listening::Off,
             heard_by: HeardBy::default(),
+            update: UpdateStatus::default(),
             period: None,
             decoding: false,
             level: None,
@@ -187,7 +191,8 @@ impl View {
             | EngineEvent::PlaybackDone
             | EngineEvent::FreeChoice(_)
             | EngineEvent::Call3Has(_)
-            | EngineEvent::Folder(_) => {}
+            | EngineEvent::Folder(_)
+            | EngineEvent::Quit => {}
             EngineEvent::Level(l) => self.level = Some(*l),
             EngineEvent::Rig(r) => self.rig = r.clone(),
             EngineEvent::Qso(q) => self.qso = Some(q.clone()),
@@ -209,6 +214,7 @@ impl View {
             EngineEvent::Clock(c) => self.clock = c.clone(),
             EngineEvent::Qrz(a) => self.qrz = Some(a.clone()),
             EngineEvent::HeardBy(h) => self.heard_by = h.clone(),
+            EngineEvent::Update(u) => self.update = u.clone(),
             // A callsign's colours replace those it had for the same decodes, and none take them
             // away; "CLEARALL!" takes all away.
             EngineEvent::Highlight(h) if h.call == "CLEARALL!" => self.highlights.clear(),
@@ -344,6 +350,30 @@ mod tests {
         v.apply(&EngineEvent::Stopped);
         assert!(!v.running);
         assert!(!v.decoding, "a stopped engine decodes nothing");
+    }
+
+    /// "A newer version is out" is kept as the engine last told it, for an interface that
+    /// comes later; that the application is to close changes nothing in it.
+    #[test]
+    fn a_newer_version_is_kept_as_last_told() {
+        let mut v = View::default();
+        assert_eq!(v.update, UpdateStatus::default());
+        let told = UpdateStatus {
+            check: UpdateCheck::Newest,
+            step: Some(UpdateStep::Verifying),
+            ..UpdateStatus::default()
+        };
+        v.apply(&EngineEvent::Update(told.clone()));
+        assert_eq!(v.update, told);
+        v.apply(&EngineEvent::Quit);
+        assert_eq!(v.update, told);
+        let json = serde_json::to_value(&v).unwrap();
+        assert_eq!(json["update"]["step"], "verifying");
+        // A view an older version wrote has none.
+        let mut old = json;
+        old.as_object_mut().unwrap().remove("update");
+        let old: View = serde_json::from_value(old).unwrap();
+        assert_eq!(old.update, UpdateStatus::default());
     }
 
     /// The "Tx" field and "Hold Tx Freq": held while a transmission or Tune is on the air with

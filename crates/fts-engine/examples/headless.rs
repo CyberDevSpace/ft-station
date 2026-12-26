@@ -41,6 +41,7 @@ fn main() -> std::io::Result<()> {
         config_dir,
         cty_fallbacks,
         speaker: false,
+        updates: None,
     })?;
     if files.is_empty() {
         engine.send(EngineCommand::Monitor(true));

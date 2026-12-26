@@ -121,6 +121,9 @@ async fn run(args: Args) -> Result<(), String> {
         config_dir: args.config_dir,
         cty_fallbacks: fts_engine::settings::cty_files(),
         speaker: true,
+        // No newer version is asked for until the page can tell of one, and the program ends
+        // when the engine says so: `Some(fts_engine::update::Updates::of(Build::Web))` then.
+        updates: None,
     })
     .map_err(|e| format!("the engine: {e}"))?;
     let hub = Hub::new({
