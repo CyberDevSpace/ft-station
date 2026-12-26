@@ -1,0 +1,133 @@
+{
+  "version": "1.2.3",
+  "notes": {
+    "en": "What is new.\nIn two lines.",
+    "uk": "Що нового."
+  },
+  "files": [
+    {
+      "file": "ft-station-web-linux-x86_64.tar.gz",
+      "kind": "archive",
+      "build": "web",
+      "os": "linux",
+      "arch": "x86_64",
+      "size": 35,
+      "sha256": "e4dd96db592a3486872c8871a567cd1fcc058b819e3388cf34ea307ea49b1f95"
+    },
+    {
+      "file": "ft-station-desktop-linux-x86_64.tar.gz",
+      "kind": "archive",
+      "build": "desktop",
+      "os": "linux",
+      "arch": "x86_64",
+      "size": 78,
+      "sha256": "05451e032b1a5bfdf4c06ca8eb6fd8fbba6a04dda7ffb09c624fc42e8308c331"
+    },
+    {
+      "file": "ft-station-web-linux-aarch64.tar.gz",
+      "kind": "archive",
+      "build": "web",
+      "os": "linux",
+      "arch": "aarch64",
+      "size": 108,
+      "sha256": "543ade5fd41aa918bacd75cde7825de457896356bc5447eb9ee949f4cc9cf33e"
+    },
+    {
+      "file": "ft-station-desktop-linux-aarch64.tar.gz",
+      "kind": "archive",
+      "build": "desktop",
+      "os": "linux",
+      "arch": "aarch64",
+      "size": 160,
+      "sha256": "abc30ad97dc7be23972c5be63e7e7013aa350344f11297c303b49984cd44b4ad"
+    },
+    {
+      "file": "ft-station-web-windows-x86_64.zip",
+      "kind": "archive",
+      "build": "web",
+      "os": "windows",
+      "arch": "x86_64",
+      "size": 170,
+      "sha256": "0949ba775baa5dbb9cb55ee780054332191d020db172f5c884c9ff5fc14edeb4"
+    },
+    {
+      "file": "ft-station-desktop-windows-x86_64.zip",
+      "kind": "archive",
+      "build": "desktop",
+      "os": "windows",
+      "arch": "x86_64",
+      "size": 228,
+      "sha256": "d14f67f027d72685f2500fe449f94436a5a9bc3efb5caad01faccff8a6a4e65f"
+    },
+    {
+      "file": "ft-station-web-windows-aarch64.zip",
+      "kind": "archive",
+      "build": "web",
+      "os": "windows",
+      "arch": "aarch64",
+      "size": 245,
+      "sha256": "ab93fce7425c2625271c5eafc9d32c1ba8515cd0b23c9ea6a2e673b767cd04c3"
+    },
+    {
+      "file": "ft-station-desktop-windows-aarch64.zip",
+      "kind": "archive",
+      "build": "desktop",
+      "os": "windows",
+      "arch": "aarch64",
+      "size": 312,
+      "sha256": "eb93a00dc83789bcc713cf6ac404d7ff902bfd7739b93a6075ef9ec7114d12a2"
+    },
+    {
+      "file": "ft-station-web-macos-x86_64.zip",
+      "kind": "archive",
+      "build": "web",
+      "os": "macos",
+      "arch": "x86_64",
+      "size": 288,
+      "sha256": "dde91a24ac037b9c24750c2cc6ea1b28141387ec046a44c9fb47d387e1ad541d"
+    },
+    {
+      "file": "ft-station-desktop-macos-x86_64.zip",
+      "kind": "archive",
+      "build": "desktop",
+      "os": "macos",
+      "arch": "x86_64",
+      "size": 360,
+      "sha256": "7961cbe8c58134a79e9dd752aada502d44fcd794505204ac9eddaa77e743901f"
+    },
+    {
+      "file": "ft-station-web-macos-aarch64.zip",
+      "kind": "archive",
+      "build": "web",
+      "os": "macos",
+      "arch": "aarch64",
+      "size": 363,
+      "sha256": "2ea4c338e8aa2a8ae7f9f364918f6efc84c67beb2aa116454e5a2078223c2776"
+    },
+    {
+      "file": "ft-station-desktop-macos-aarch64.zip",
+      "kind": "archive",
+      "build": "desktop",
+      "os": "macos",
+      "arch": "aarch64",
+      "size": 444,
+      "sha256": "4b5f6ff3f43b5981edb7c301477c2de36c7bfa11c063ca38ac7be079f039524e"
+    },
+    {
+      "file": "ft-station-windows-x86_64-setup.exe",
+      "kind": "installer",
+      "os": "windows",
+      "arch": "x86_64",
+      "size": 468,
+      "sha256": "302886cdbe3e9dd4d01834ebcf3277ec3a59718ff42d7a949ecd3daf4378c067"
+    },
+    {
+      "file": "ft-station-windows-aarch64-setup.exe",
+      "kind": "installer",
+      "os": "windows",
+      "arch": "aarch64",
+      "size": 518,
+      "sha256": "731e7858280162cb58d50d3600273a11ac76a7844df3cdbe0d74e314d10fae9c"
+    }
+  ]
+}

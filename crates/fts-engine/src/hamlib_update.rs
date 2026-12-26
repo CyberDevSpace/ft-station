@@ -191,7 +191,7 @@ pub fn download(url: &str) -> Result<Vec<u8>, String> {
 }
 
 /// Write `bytes` to `path` through a file beside it, so that a crash never leaves half of it.
-fn write(path: &Path, bytes: &[u8]) -> Result<(), String> {
+pub(crate) fn write(path: &Path, bytes: &[u8]) -> Result<(), String> {
     let mut part = path.as_os_str().to_owned();
     part.push(".part");
     let part = PathBuf::from(part);
@@ -204,7 +204,7 @@ fn failed(path: &Path, e: &io::Error) -> String {
 }
 
 /// The SHA256 of `bytes`, in hexadecimal.
-fn sha256(bytes: &[u8]) -> String {
+pub(crate) fn sha256(bytes: &[u8]) -> String {
     let digest = ring::digest::digest(&ring::digest::SHA256, bytes);
     digest.as_ref().iter().fold(String::new(), |mut hex, b| {
         let _ = write!(hex, "{b:02x}");

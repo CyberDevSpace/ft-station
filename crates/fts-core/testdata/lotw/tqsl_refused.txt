@@ -1,0 +1,30 @@
+TQSL Version 2.8.7 [v2.8.7]
+Signing using Callsign UR3PKI, DXCC Entity UKRAINE
+
+QSO date is not within the date range specified on your Callsign Certificate on line 2
+CALL: DL1ABC
+QSO_DATE: 19900101
+TIME_ON: 120000
+BAND: 20M
+MODE: CW
+STATION_CALLSIGN: UR3PKI
+
+Invalid MODE (FT2) on line 4
+CALL: DL1ABC
+QSO_DATE: 20261220
+TIME_ON: 120100
+BAND: 20M
+MODE: FT2
+STATION_CALLSIGN: UR3PKI
+
+Invalid MODE (NOSUCHMOD) on line 6
+CALL: DL1ABC
+QSO_DATE: 20261220
+TIME_ON: 120300
+BAND: 70CM
+MODE: NOSUCHMOD
+STATION_CALLSIGN: UR3PKI
+
+C:\Users\User\labtest\lotw\k.adi: wrote 3 records to C:\Users\User\labtest\lotw\A.tq7
+Note: TQSL has not recorded signing these QSOs. You can submit this log file to LoTW or discard it.
+Final Status: Some QSOs not processed(9)

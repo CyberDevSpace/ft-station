@@ -370,6 +370,144 @@ new = '''
         }'''
 tests = ["pounce_waits_for_the_partner_to_call_cq"]
 
+[[guard]]
+rule = "5"
+breaks = "an update begins without asking what it would interrupt"
+file = "crates/fts-engine/src/engine.rs"
+suite = "engine"
+old = '''
+        if let Some(why) = self.holds_update() {
+            self.update_status.failed = Some(why);
+            self.tell_update();
+            return;
+        }'''
+new = ''
+tests = ["an_update_is_refused_while_the_station_transmits"]
+
+[[guard]]
+rule = "5"
+breaks = "the installer of an update is started over what began while it was fetched"
+file = "crates/fts-engine/src/engine.rs"
+suite = "engine"
+old = '''
+        let started = fetched.and_then(|installer| match self.holds_update() {
+            Some(why) => Err(why),
+            None => (self.launch)(&installer, build).map_err(|_| UpdateFailure::Launch),
+        });'''
+new = '''
+        let started = fetched.and_then(|installer| {
+            (self.launch)(&installer, build).map_err(|_| UpdateFailure::Launch)
+        });'''
+tests = ["an_update_is_refused_while_the_station_transmits"]
+
+[[guard]]
+rule = "5"
+breaks = "an update begins with Enable Tx on"
+file = "crates/fts-engine/src/engine.rs"
+suite = "engine"
+old = '''
+        } else if self.qso.tx_enabled() {
+            Some(UpdateFailure::TxEnabled)'''
+new = ''
+tests = ["an_update_is_refused_while_the_station_transmits"]
+
+[[guard]]
+rule = "5"
+breaks = "an update begins while Tune is on"
+file = "crates/fts-engine/src/engine.rs"
+suite = "engine"
+old = '''
+        if self.tune.is_some() {
+            Some(UpdateFailure::Tuning)
+        } else if self.tx.is_some() || self.ptt_tail.is_some() {'''
+new = '''
+        if self.tx.is_some() || self.ptt_tail.is_some() {'''
+tests = ["an_update_is_refused_while_the_station_transmits"]
+
+[[guard]]
+rule = "5"
+breaks = "an update begins while a transmission is under way"
+file = "crates/fts-engine/src/engine.rs"
+suite = "engine"
+old = '        } else if self.tx.is_some() || self.ptt_tail.is_some() {'
+new = '        } else if self.ptt_tail.is_some() {'
+tests = ["an_update_is_refused_while_the_station_transmits"]
+
+[[guard]]
+rule = "5"
+breaks = "an update begins while PTT is still on past a transmission"
+file = "crates/fts-engine/src/engine.rs"
+suite = "engine"
+old = '        } else if self.tx.is_some() || self.ptt_tail.is_some() {'
+new = '        } else if self.tx.is_some() {'
+tests = ["an_update_is_refused_while_the_station_transmits"]
+
+[[guard]]
+rule = "5"
+breaks = "an update begins while Test PTT keys the transceiver"
+file = "crates/fts-engine/src/engine.rs"
+suite = "engine"
+old = '''
+        } else if self.test_ptt {
+            Some(UpdateFailure::TestPtt)'''
+new = ''
+tests = ["an_update_waits_for_test_ptt_to_go_off"]
+
+[[guard]]
+rule = "5"
+breaks = "an update begins in a QSO whose report has come"
+file = "crates/fts-engine/src/engine.rs"
+suite = "engine"
+old = '        let in_qso = |p: &qso::Partner| !p.logged && (p.rst_sent.is_some() || p.rst_rcvd.is_some());'
+new = '        let in_qso = |p: &qso::Partner| !p.logged && p.rst_sent.is_some();'
+tests = ["an_update_is_refused_while_the_station_transmits"]
+
+[[guard]]
+rule = "5"
+breaks = "an update begins in a QSO our report has gone out in"
+file = "crates/fts-engine/src/engine.rs"
+suite = "engine"
+old = '        let in_qso = |p: &qso::Partner| !p.logged && (p.rst_sent.is_some() || p.rst_rcvd.is_some());'
+new = '        let in_qso = |p: &qso::Partner| !p.logged && p.rst_rcvd.is_some();'
+tests = ["an_update_is_refused_while_the_station_transmits"]
+
+[[guard]]
+rule = "5"
+breaks = "a message goes out after the installer of an update was started"
+file = "crates/fts-engine/src/engine.rs"
+suite = "engine"
+old = '''
+        if self.installing() {
+            self.stop();
+            self.qso_status();
+            return;
+        }'''
+new = ''
+tests = ["no_transmission_begins_once_the_installer_runs"]
+
+[[guard]]
+rule = "5"
+breaks = "Tune starts after the installer of an update was started"
+file = "crates/fts-engine/src/engine.rs"
+suite = "engine"
+old = '''
+        if self.installing() {
+            return;
+        }
+        if self.tune.is_some() {'''
+new = '''
+        if self.tune.is_some() {'''
+tests = ["no_transmission_begins_once_the_installer_runs"]
+
+[[guard]]
+rule = "5"
+breaks = "Test PTT keys the transceiver after the installer of an update was started"
+file = "crates/fts-engine/src/engine.rs"
+suite = "engine"
+old = '                let refused = on && self.installing();'
+new = '                let refused = false;'
+tests = ["no_transmission_begins_once_the_installer_runs"]
+
 # ---- 6 ----
 
 [[guard]]
@@ -511,6 +649,17 @@ suite = "web"
 old = 'const SPECTRUM_BUFFER: usize = 32;'
 new = 'const SPECTRUM_BUFFER: usize = 4096;'
 no_test = "the size is the rule's own number, and nothing a test can see depends on it: a page that falls behind misses the older lines at any size"
+
+# ---- 11 ----
+
+[[guard]]
+rule = "11"
+breaks = "the installer of an update is kept whatever its SHA256"
+file = "crates/fts-engine/src/update.rs"
+suite = "engine"
+old = '    if bytes.len() as u64 != size || sha256(&bytes) != sum {'
+new = '    if bytes.len() as u64 != size || sum.is_empty() {'
+tests = ["a_file_that_is_not_the_releases_is_never_written", "the_installer_is_started_only_when_it_is_the_releases"]
 
 # ---- 13 ----
 
@@ -727,6 +876,295 @@ suite = "core"
 old = '        let stays = |call: &str| partner.is_some_and(|p| same_station(p, call)) || !gone(call);'
 new = '        let stays = |call: &str| !gone(call);'
 tests = ["a_station_the_lists_take_out_is_forgotten_and_the_partner_stays"]
+
+# ---- 14 ----
+# Rule 14 is proposed and waits for the owner's decision (CLAUDE.md). The world the core's tests
+# stand in for refuses an upload that had no yes, one in a test run, and a run of TQSL for a
+# callsign that is not ticked or for a page that has gone: that is what most of these fall on.
+
+[[guard]]
+rule = "14"
+breaks = "LoTW: a page of any origin is taken for the site's"
+file = "crates/fts-engine/src/site.rs"
+suite = "engine"
+old = '''
+    let site = origin
+        .is_some_and(|origin| origin == SITE_ORIGIN || lotw_of(&lotw).origins.contains(&origin));
+'''
+new = '''
+    let site = origin.is_some();
+'''
+tests = ["only_a_page_of_the_site_is_told_of_lotw", "a_page_from_elsewhere_is_refused_and_nothing_is_run"]
+
+[[guard]]
+rule = "14"
+breaks = "LoTW: a page that wrote two origins is taken by the first"
+file = "crates/fts-engine/src/site.rs"
+suite = "engine"
+old = '        (Some(origin), None) => origin.to_str().ok().map(str::to_string),'
+new = '        (Some(origin), _) => origin.to_str().ok().map(str::to_string),'
+tests = ["only_a_page_of_the_site_is_told_of_lotw"]
+
+[[guard]]
+rule = "14"
+breaks = "LoTW: a request of a page from elsewhere is read"
+file = "crates/fts-engine/src/site.rs"
+suite = "engine"
+old = '''
+    if !site {
+        let id = head.id()?.to_string();
+        return Some(Asked::Stranger { page, id });
+    }
+'''
+new = ''
+tests = ["what_a_page_says_is_read_as_far_as_who_says_it_allows", "what_a_page_asks_of_lotw_is_heard_by_who_asks", "a_page_from_elsewhere_is_refused_and_nothing_is_run"]
+
+[[guard]]
+rule = "14"
+breaks = "LoTW is offered with no interface to ask the operator on"
+file = "crates/fts-engine/src/engine/lotw.rs"
+suite = "engine"
+old = '        let shown = self.lotw.options.window || self.lotw.interfaces > 0;'
+new = '        let shown = true;'
+tests = ["lotw_is_offered_only_while_an_interface_can_show_the_question"]
+
+[[guard]]
+rule = "14"
+breaks = "LoTW: a request is taken while LoTW is not offered"
+file = "crates/fts-engine/src/engine/lotw.rs"
+suite = "engine"
+old = '''
+        let refused = if self.lotw_offer().is_none() {
+            Some(Ending::NotOffered)
+        } else if self.update_running() {
+'''
+new = '''
+        let refused = if self.update_running() {
+'''
+tests = ["lotw_is_offered_only_while_an_interface_can_show_the_question"]
+
+[[guard]]
+rule = "14"
+breaks = "LoTW: a second request is taken while one is in work"
+file = "crates/fts-engine/src/engine/lotw.rs"
+suite = "engine"
+old = '''
+        self.lotw.run.is_some()
+'''
+new = '''
+        false
+'''
+tests = ["one_request_at_a_time_and_a_stop_or_an_answer_is_not_kept_for_the_next"]
+
+[[guard]]
+rule = "14"
+breaks = "LoTW: an answer that names another request answers the one in work"
+file = "crates/fts-engine/src/engine/lotw.rs"
+suite = "engine"
+old = '''
+        if reply.request != run.request || question.request != run.request {
+            return;
+        }
+'''
+new = ''
+tests = ["an_answer_to_another_request_is_ignored_and_cancel_sends_nothing"]
+
+[[guard]]
+rule = "14"
+breaks = "LoTW: the request of a page that has gone is not told so"
+file = "crates/fts-engine/src/engine/lotw.rs"
+suite = "engine"
+old = '''
+                    run.page = None;
+                    run.gone.store(true, Ordering::SeqCst);
+'''
+new = '''
+                    run.page = None;
+'''
+tests = ["a_page_that_leaves_before_the_answer_takes_its_request_with_it"]
+
+[[guard]]
+rule = "14"
+breaks = "LoTW: the test mode does not reach the request"
+file = "crates/fts-engine/src/lotw/mod.rs"
+suite = "engine"
+old = '        test_only: request.options.test_only,'
+new = '        test_only: false,'
+tests = ["the_test_mode_asks_and_signs_and_never_sends"]
+
+[[guard]]
+rule = "14"
+breaks = "LoTW: the engine runs an upload in the test mode"
+file = "crates/fts-engine/src/lotw/mod.rs"
+suite = "engine"
+old = '''
+        if self.options.test_only {
+            return Err(Unrun::NotStarted(String::new()));
+        }
+'''
+new = ''
+no_test = "the second layer: in a test run the walk ends before the upload (`fts_core::lotw::run::perform`), so no test gets to this line"
+
+[[guard]]
+rule = "14"
+breaks = "LoTW: a test run sends"
+file = "crates/fts-core/src/lotw/run.rs"
+suite = "core"
+old = '''
+    if setup.test_only {
+        run.left_unsent();'''
+new = '''
+    if false {
+        run.left_unsent();'''
+tests = ["a_test_run_does_everything_but_send"]
+
+[[guard]]
+rule = "14"
+breaks = "LoTW: a callsign that is not ticked is signed for"
+file = "crates/fts-core/src/lotw/run.rs"
+suite = "core"
+old = '    let Some(entry) = Station::of(setup.stations, &request.station) else {'
+new = '    let Some(entry) = setup.stations.first() else {'
+tests = ["nothing_is_signed_for_a_callsign_that_is_not_set_up"]
+
+[[guard]]
+rule = "14"
+breaks = "LoTW: an upload goes unasked without the callsign's tick"
+file = "crates/fts-core/src/lotw/run.rs"
+suite = "core"
+old = '    let quiet = entry.quiet'
+new = '    let quiet = true'
+tests = ["the_operator_says_no_and_nothing_is_sent", "a_small_batch_is_not_asked_about_once_the_operator_said_so"]
+
+[[guard]]
+rule = "14"
+breaks = "LoTW: more than a hundred contacts go unasked"
+file = "crates/fts-core/src/lotw/run.rs"
+suite = "core"
+old = '''
+        && question.count <= QUIET_BATCH
+'''
+new = ''
+tests = ["a_small_batch_is_not_asked_about_once_the_operator_said_so"]
+
+[[guard]]
+rule = "14"
+breaks = "LoTW: a contact LoTW may hold otherwise goes unasked"
+file = "crates/fts-core/src/lotw/run.rs"
+suite = "core"
+old = '''
+        && question.near == 0
+'''
+new = ''
+tests = ["a_contact_lotw_may_hold_under_another_band_or_time_is_always_asked_about"]
+
+[[guard]]
+rule = "14"
+breaks = "LoTW: an upload goes unasked after a comparison that failed"
+file = "crates/fts-core/src/lotw/run.rs"
+suite = "core"
+old = '''
+            Compared::Failed(_) | Compared::NothingHeld
+'''
+new = '''
+            Compared::NothingHeld
+'''
+tests = ["a_small_batch_is_not_asked_about_once_the_operator_said_so"]
+
+[[guard]]
+rule = "14"
+breaks = "LoTW: an upload goes unasked after LoTW's empty list where the site has contacts as sent"
+file = "crates/fts-core/src/lotw/run.rs"
+suite = "core"
+old = '''
+            Compared::Failed(_) | Compared::NothingHeld
+'''
+new = '''
+            Compared::Failed(_)
+'''
+tests = ["an_empty_list_where_the_site_has_contacts_as_sent_is_always_asked_about"]
+
+[[guard]]
+rule = "14"
+breaks = "LoTW: the operator's no sends all the same"
+file = "crates/fts-core/src/lotw/run.rs"
+suite = "core"
+old = '                }) => return Some(run.finish(&request, Ending::Declined)),'
+new = '                }) => break,'
+tests = ["the_operator_says_no_and_nothing_is_sent"]
+
+[[guard]]
+rule = "14"
+breaks = "LoTW: an answer to another request's question sends this one"
+file = "crates/fts-core/src/lotw/run.rs"
+suite = "core"
+old = '''
+                Some(reply) if reply.request != question.request => {}
+'''
+new = ''
+tests = ["an_answer_to_another_request_is_not_this_requests_answer"]
+
+[[guard]]
+rule = "14"
+breaks = "LoTW: a question nobody answered, its page gone, sends"
+file = "crates/fts-core/src/lotw/run.rs"
+suite = "core"
+old = '                None => return Some(run.finish(&request, Ending::Stopped)),'
+new = '                None => break,'
+tests = ["the_page_going_away_ends_a_request_until_the_operator_has_answered"]
+
+[[guard]]
+rule = "14"
+breaks = "LoTW: a batch that goes unasked is sent for a page that has gone"
+file = "crates/fts-core/src/lotw/run.rs"
+suite = "core"
+old = '''
+    if quiet {
+        if halted(outside, Wait::BeforeSending) {'''
+new = '''
+    if quiet {
+        if false {'''
+tests = ["the_page_going_away_ends_a_request_until_the_operator_has_answered"]
+
+[[guard]]
+rule = "14"
+breaks = "LoTW: a page going away ends no wait of its request"
+file = "crates/fts-core/src/lotw/run.rs"
+suite = "core"
+old = '    outside.stopped() || (wait == Wait::BeforeSending && outside.page_gone())'
+new = '    outside.stopped()'
+tests = ["the_page_going_away_ends_a_request_until_the_operator_has_answered"]
+
+[[guard]]
+rule = "14"
+breaks = "LoTW: the pages of a program without a window are not counted"
+file = "apps/ft-station-web/src/lib.rs"
+suite = "web"
+old = '    let _connected = hub.connected();'
+new = '    let _connected = ();'
+tests = ["the_pages_connected_are_counted_by_the_server_itself"]
+
+[[guard]]
+rule = "14"
+breaks = "the program updates itself over a request in work, and what was sent is not known"
+file = "crates/fts-engine/src/engine.rs"
+suite = "engine"
+old = '''
+        } else if self.lotw_running() {
+            Some(UpdateFailure::Lotw)'''
+new = ''
+tests = ["a_request_and_an_update_keep_out_of_each_others_way"]
+
+[[guard]]
+rule = "14"
+breaks = "a request is begun while the program is being updated"
+file = "crates/fts-engine/src/engine/lotw.rs"
+suite = "engine"
+old = '''
+        } else if self.update_running() {
+            Some(Ending::Updating)'''
+new = ''
+tests = ["a_request_and_an_update_keep_out_of_each_others_way"]
 
 # ---- page ----
 

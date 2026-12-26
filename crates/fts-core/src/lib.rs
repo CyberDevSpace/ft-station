@@ -13,9 +13,11 @@ pub mod flags;
 pub mod grid;
 pub mod highlight;
 pub mod ignore;
+pub mod lotw;
 pub mod marks;
 pub mod message;
 pub mod qso;
+pub mod release;
 pub mod slots;
 pub mod squares;
 

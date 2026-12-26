@@ -9,6 +9,7 @@
 
 #![forbid(unsafe_code)]
 
+mod lotw;
 pub mod text;
 pub mod waterfall;
 
@@ -24,8 +25,9 @@ use eframe::egui::{
 use fts_engine::api::{
     AudioLevel, Automation, CatPort, ClockStatus, Country, DecodeEvent, Device, Doubt, FreeBy,
     FreeCause, FreeChoice, Grid, HamlibUpdate, HeardVia, Highlight, Level, Listening, Meter,
-    MeterKind, Mode, Notice, Partner, QrzAnswer, QsoEntry, RigModel, RigStatus, Rigs, Transmission,
-    Tx, UtcTime, Wave, band_of, is_callsign,
+    MeterKind, Mode, Notes, Notice, Partner, Password, QrzAnswer, QsoEntry, RigModel, RigStatus,
+    Rigs, Transmission, Tx, UpdateCheck, UpdateFailure, UpdateStep, UtcTime, Wave, Way, band_of,
+    is_callsign,
 };
 use fts_engine::flags;
 use fts_engine::highlight::{self, Highlighting, Item, Kind, Rgb};
@@ -217,8 +219,9 @@ const TXS: [Tx; 6] = [Tx::Tx1, Tx::Tx2, Tx::Tx3, Tx::Tx4, Tx::Tx5, Tx::Tx6];
 const EVENTS_PER_FRAME: usize = 2000;
 /// The settings window's page: its tabs fit across it in one row in either language, and its
 /// tallest tab, "Radio" with Hamlib on a serial port, in it. The window keeps its size from tab
-/// to tab, the screen allowing.
-const SETTINGS_WIDTH: f32 = 940.0;
+/// to tab, the screen allowing. With its margins and the room of its scroll bar it is as wide as
+/// the main window at its narrowest, 980, less a few points.
+const SETTINGS_WIDTH: f32 = 956.0;
 const SETTINGS_HEIGHT: f32 = 640.0;
 /// The least the page is given on a low screen, where the window would not fit: it scrolls.
 const SETTINGS_MIN_HEIGHT: f32 = 200.0;
@@ -263,6 +266,7 @@ enum SettingsTab {
     Site,
     Language,
     Qrz,
+    Lotw,
     Automation,
 }
 
@@ -305,6 +309,8 @@ struct Draft {
     new_macro: String,
     picked_macro: Option<usize>,
     password: String,
+    /// The LoTW password as typed: it goes to the engine with "OK" and is nowhere else.
+    lotw_password: String,
     lang: Lang,
     /// "Test CAT": the transceiver settings the engine runs with until the window closes.
     testing: Option<settings::Rig>,
@@ -446,8 +452,18 @@ pub struct Station {
     log: Option<LogDraft>,
     /// "About" is up.
     about: bool,
+    /// "Update" is up: the operator asked for it, by the menu "Help" or by the status bar's
+    /// word of a newer version.
+    update: bool,
+    /// The engine said the installer of a newer version runs: the window closes with the next
+    /// frame.
+    quit: bool,
     /// The picture of the author's blog, made a texture with the window's style.
     author: Option<egui::TextureHandle>,
+    /// The request whose question about LoTW is up: the system is asked for attention once a
+    /// question, and each starts with its "do not ask again" box empty.
+    lotw_asked: Option<String>,
+    lotw_quiet: bool,
 }
 
 impl Station {
@@ -509,7 +525,11 @@ impl Station {
             call3_has: None,
             log: None,
             about: false,
+            update: false,
+            quit: false,
             author: None,
+            lotw_asked: None,
+            lotw_quiet: false,
         }
     }
 
@@ -545,6 +565,8 @@ impl Station {
                 }
             }
             EngineEvent::Transmit(t) if t.on => self.last_tx = Some(t.text.clone()),
+            EngineEvent::Settings(s) => self.lotw_quiet_kept(s),
+            EngineEvent::Quit => self.quit = true,
             _ => {}
         }
         self.view.apply(event);
@@ -574,6 +596,11 @@ impl Station {
             self.styled = true;
         }
         self.pump();
+        // The installer of a newer version runs: the window closes as by "Exit", and the engine
+        // goes with it.
+        if std::mem::take(&mut self.quit) {
+            ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+        }
         look(&ctx, self.view.settings.dark_style);
         let t = self.lang().text();
         self.alert(&ctx);
@@ -613,7 +640,8 @@ impl Station {
                     }
                 });
         }
-        egui::Panel::bottom("status").show(ui, |ui| self.status_bar(ui, t));
+        let status = egui::Panel::bottom("status").show(ui, |ui| self.status_bar(ui, t));
+        self.update |= status.inner;
         egui::Panel::bottom("controls").show(ui, |ui| self.controls(ui, t));
         egui::CentralPanel::default().show(ui, |ui| self.windows(ui, t));
         self.settings_window(&ctx, t);
@@ -623,6 +651,9 @@ impl Station {
         self.call3_window(&ctx, t);
         self.log_window(&ctx, t);
         self.about_window(&ctx, t);
+        self.update_window(&ctx, t);
+        // Last, and so over every other window.
+        self.lotw_window(&ctx, t);
 
         for c in std::mem::take(&mut self.outbox) {
             (self.commands)(c);
@@ -707,6 +738,8 @@ impl Station {
             || self.confirm_delete
             || self.call3_has.is_some()
             || self.about
+            || self.view.lotw.question.is_some()
+            || self.update
         {
             return;
         }
@@ -866,10 +899,26 @@ impl Station {
                     ui.close();
                 }
             });
-            // The menu "Help": "About".
+            // The menu "Help": "About"; then "a newer version is out", asked for now with the
+            // answer in the window "Update", and "check for updates" of the settings, which is
+            // the window's and the page's as "Use Dark Style" is.
             ui.menu_button(t.help_menu, |ui| {
                 if ui.button(t.about).clicked() {
                     self.about = true;
+                    ui.close();
+                }
+                ui.separator();
+                if ui.button(t.update_check_now).clicked() {
+                    self.outbox.push(EngineCommand::CheckUpdate);
+                    self.update = true;
+                    ui.close();
+                }
+                let mut check = self.view.settings.update.check;
+                if ui.checkbox(&mut check, t.update_check).changed() {
+                    let mut settings = self.view.settings.clone();
+                    settings.update.check = check;
+                    self.outbox
+                        .push(EngineCommand::Settings(Box::new(settings)));
                     ui.close();
                 }
             });
@@ -2100,10 +2149,13 @@ impl Station {
     // ------------------------------------------------------------------ the status bar
 
     /// The status bar: receiving or transmitting, the mode, the last message sent; then the rig
-    /// and the UaHam indicators, which are not there while what they show is off.
-    fn status_bar(&self, ui: &mut egui::Ui, t: &Text) {
+    /// and the UaHam indicators, which are not there while what they show is off. Last of them
+    /// the word of a newer version, while there is one: it takes no room from the decodes and
+    /// no key, and what it tells of is in the window "Update". Whether it was pressed.
+    fn status_bar(&self, ui: &mut egui::Ui, t: &Text) -> bool {
         let pal = palette(ui);
         let v = &self.view;
+        let mut pressed = false;
         ui.horizontal(|ui| {
             // "Tx: TUNE" while tuning.
             let tune = v.tuning.as_ref().map(|x| ("TUNE", x.simulated));
@@ -2208,12 +2260,28 @@ impl Station {
                     pal.text,
                 );
             }
+            if let Some(offer) = &v.update.available {
+                // In the warning's colour while an update asked for did not happen.
+                let colour = if v.update.failed.is_some() {
+                    pal.warning
+                } else {
+                    pal.accent
+                };
+                let text = RichText::new(fill(t.update_out, &[&offer.version])).color(colour);
+                let word = egui::Frame::NONE
+                    .stroke(Stroke::new(1.0, pal.line))
+                    .corner_radius(egui::CornerRadius::same(3))
+                    .inner_margin(egui::Margin::symmetric(6, 1))
+                    .show(ui, |ui| ui.link(text));
+                pressed = word.inner.on_hover_text(t.update_out_tip).clicked();
+            }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 period_bar(ui, v);
                 let (text, colour) = self.said(t, pal);
                 ui.add(egui::Label::new(RichText::new(text).color(colour)).truncate());
             });
         });
+        pressed
     }
 
     /// Warnings and errors first, then the hint to set the callsign, then anything else.
@@ -2284,6 +2352,7 @@ impl Station {
             picked_macro: None,
             settings,
             password: String::new(),
+            lotw_password: String::new(),
             lang: self.lang(),
             testing: None,
         });
@@ -2344,6 +2413,8 @@ impl Station {
         let rigs = self.view.rigs.clone();
         let rig_status = self.view.rig.clone();
         let clock = self.view.clock.clone();
+        let lotw = self.view.lotw.clone();
+        let lotw_saved = self.view.settings.lotw.clone();
         let mut radio = Vec::new();
         let default_save = self.view.config_dir.join(SAVE_DIR).display().to_string();
         let mut done = None;
@@ -2365,9 +2436,9 @@ impl Station {
             }
             ui.separator();
             ui.horizontal_wrapped(|ui| {
-                // Thirteen tabs in a row, close together: in Ukrainian too, in a window as narrow
+                // Fourteen tabs in a row, close together: in Ukrainian too, in a window as narrow
                 // as the main one may be.
-                ui.spacing_mut().item_spacing.x = 2.0;
+                ui.spacing_mut().item_spacing.x = 1.0;
                 ui.spacing_mut().button_padding.x = 2.0;
                 for (tab, name) in [
                     (SettingsTab::General, t.general),
@@ -2382,6 +2453,7 @@ impl Station {
                     (SettingsTab::Site, t.site_tab),
                     (SettingsTab::Language, t.language_tab),
                     (SettingsTab::Qrz, t.callbook_tab),
+                    (SettingsTab::Lotw, lotw::TAB),
                     (SettingsTab::Automation, t.automation_tab),
                 ] {
                     let button = ui.selectable_value(&mut self.settings_tab, tab, name);
@@ -2434,6 +2506,10 @@ impl Station {
                         });
                     }),
                     SettingsTab::Qrz => qrz_tab(ui, s, &mut d.password, t),
+                    SettingsTab::Lotw => {
+                        let password = &mut d.lotw_password;
+                        lotw::tab(ui, &mut s.lotw, password, &lotw, &lotw_saved, &mut radio, t);
+                    }
                     SettingsTab::Automation => automation_tab(ui, s, &mut d.permanent, t),
                 }
             });
@@ -2496,6 +2572,8 @@ impl Station {
             &mut s.rig.host,
             &mut s.udp.server,
             &mut s.adif_broadcast.server,
+            &mut s.lotw.tqsl_path,
+            &mut s.lotw.login,
         ] {
             *text = text.trim().to_string();
         }
@@ -2510,7 +2588,11 @@ impl Station {
         s.clock.servers = list(&d.servers);
         // The language is the engine's, one for the window and the page.
         s.lang = Some(d.lang);
+        // The LoTW password is kept for the login, which the settings before it carry.
+        let lotw_password = (!d.lotw_password.is_empty() && !s.lotw.login.is_empty())
+            .then(|| EngineCommand::LotwPassword(Password::new(d.lotw_password)));
         self.outbox.push(EngineCommand::Settings(Box::new(s)));
+        self.outbox.extend(lotw_password);
         if !d.password.is_empty() {
             self.outbox.push(EngineCommand::QrzPassword(d.password));
         }
@@ -2822,6 +2904,103 @@ impl Station {
         });
         if done || modal.should_close() {
             self.about = false;
+        }
+    }
+
+    /// "Update": this copy's version and what asking for the newest release said; and of a
+    /// newer version what is new in it, what this copy can do about it, how an update goes and
+    /// why one did not happen. All of it is the engine's ([`View::update`]): the window words
+    /// it and sends the operator's presses. It is up only when the operator asked for it.
+    fn update_window(&mut self, ctx: &egui::Context, t: &Text) {
+        if !self.update {
+            return;
+        }
+        let pal = palette_of(ctx);
+        let u = &self.view.update;
+        let mut done = false;
+        let mut asked = None;
+        let modal = egui::Modal::new(egui::Id::unique("update")).show(ctx, |ui| {
+            ui.set_min_width(420.0);
+            ui.set_max_width(520.0);
+            let title = |ui: &mut egui::Ui| ui.heading(t.update_title);
+            let (_, closed) =
+                egui::Sides::new().show(ui, title, |ui| close_button(ui, t.close).clicked());
+            done |= closed;
+            let version = &self.view.version;
+            let versions = match &u.available {
+                Some(offer) => fill(t.update_yours, &[&offer.version, version]),
+                None => fill(t.update_this, &[version]),
+            };
+            ui.label(RichText::new(versions).strong());
+            let check = match u.check {
+                UpdateCheck::Idle => None,
+                UpdateCheck::Asking => Some(t.update_asking),
+                UpdateCheck::Newest => Some(t.update_newest),
+                UpdateCheck::NoAnswer => Some(t.update_no_answer),
+            };
+            if let Some(check) = check {
+                ui.label(check);
+            }
+            if let Some(offer) = &u.available {
+                let notes = notes_in(&offer.notes, self.lang());
+                if !notes.is_empty() {
+                    ui.add_space(6.0);
+                    ui.label(RichText::new(t.update_notes).color(pal.dim));
+                    // As its author wrote it, and as text: nothing in it is drawn or followed.
+                    egui::ScrollArea::vertical()
+                        .max_height(220.0)
+                        .show(ui, |ui| ui.add(egui::Label::new(notes).wrap()));
+                }
+                ui.add_space(6.0);
+                if let Some(why) = way_text(offer.way, t) {
+                    ui.add(egui::Label::new(why).wrap());
+                }
+                // The file to fetch by hand, where this copy does not update itself.
+                if offer.way != Way::Install
+                    && let Some(file) = &offer.file
+                {
+                    let name = format!("{} ({} MB)", file.name, megabytes(file.size));
+                    ui.hyperlink_to(name, &file.address);
+                }
+                ui.hyperlink_to(t.update_page, &offer.page);
+                if let Some(step) = u.step {
+                    ui.add_space(6.0);
+                    ui.label(step_text(step, t));
+                    if let UpdateStep::Downloading { done, total } = step {
+                        let part = done as f32 / total.max(1) as f32;
+                        ui.add(egui::ProgressBar::new(part).desired_height(6.0));
+                    }
+                }
+                if let Some(why) = u.failed {
+                    ui.add_space(6.0);
+                    let why = RichText::new(failure_text(why, t)).color(pal.warning);
+                    ui.add(egui::Label::new(why).wrap());
+                }
+            }
+            ui.add_space(6.0);
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                done |= ui.button(t.ok).clicked();
+                let Some(offer) = &u.available else {
+                    return;
+                };
+                // Not under an update to that very version.
+                let idle = u.step.is_none();
+                let skip = ui.add_enabled(idle, egui::Button::new(t.update_skip));
+                if skip.on_hover_text(t.update_skip_tip).clicked() {
+                    asked = Some(EngineCommand::DismissUpdate);
+                    done = true;
+                }
+                if offer.way == Way::Install {
+                    let install = ui.add_enabled(idle, egui::Button::new(t.update_install));
+                    if install.on_hover_text(t.update_install_tip).clicked() {
+                        asked = Some(EngineCommand::InstallUpdate);
+                    }
+                }
+            });
+        });
+        self.outbox.extend(asked);
+        if done || modal.should_close() {
+            self.update = false;
         }
     }
 
@@ -3569,6 +3748,62 @@ fn indicator(
         .inner_margin(egui::Margin::symmetric(6, 1))
         .show(ui, |ui| ui.label(RichText::new(text.into()).color(colour)))
         .inner
+}
+
+/// What is new in a release, in the window's language: Ukrainian for Ukrainian and English for
+/// every other, and the one there is when the release has only one.
+fn notes_in(notes: &Notes, lang: Lang) -> &str {
+    let (own, other) = if lang == Lang::Uk {
+        (&notes.uk, &notes.en)
+    } else {
+        (&notes.en, &notes.uk)
+    };
+    if own.trim().is_empty() { other } else { own }.trim()
+}
+
+/// Why this copy does not update itself and what the operator does instead; nothing where it
+/// does.
+fn way_text(way: Way, t: &Text) -> Option<&'static str> {
+    match way {
+        Way::Install => None,
+        Way::System => Some(t.update_way_system),
+        Way::Unpacked => Some(t.update_way_unpacked),
+        Way::Arguments => Some(t.update_way_arguments),
+        Way::NoFile => Some(t.update_way_no_file),
+    }
+}
+
+/// How far an update has got.
+fn step_text(step: UpdateStep, t: &Text) -> String {
+    match step {
+        UpdateStep::Downloading { done, total } => {
+            let (done, total) = (megabytes(done), megabytes(total));
+            fill(t.update_downloading, &[&done, &total])
+        }
+        UpdateStep::Verifying => t.update_verifying.into(),
+        UpdateStep::Installing => t.update_installing.into(),
+    }
+}
+
+/// Why an update did not happen.
+fn failure_text(why: UpdateFailure, t: &Text) -> String {
+    match why {
+        UpdateFailure::TxEnabled => fill(t.update_held_on, &[&t.enable_tx]),
+        UpdateFailure::Tuning => fill(t.update_held_on, &[&t.tune]),
+        UpdateFailure::TestPtt => fill(t.update_held_on, &[&t.test_ptt]),
+        UpdateFailure::Transmitting => t.update_held_transmitting.into(),
+        UpdateFailure::Qso => t.update_held_qso.into(),
+        UpdateFailure::Lotw => t.update_held_lotw.into(),
+        UpdateFailure::Download => t.update_failed_download.into(),
+        UpdateFailure::Mismatch => t.update_failed_mismatch.into(),
+        UpdateFailure::Disk => t.update_failed_disk.into(),
+        UpdateFailure::Launch => t.update_failed_launch.into(),
+    }
+}
+
+/// A length in bytes as megabytes, to a tenth.
+fn megabytes(bytes: u64) -> String {
+    format!("{:.1}", bytes as f64 / 1e6)
 }
 
 /// The six boxes of "New" or "New on band", in two columns.

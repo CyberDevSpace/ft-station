@@ -14,17 +14,29 @@
 
 use std::path::PathBuf;
 
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Serialize, Serializer};
 
 pub use fts_core::Mode;
 /// What the "Log QSO" window reads and writes its fields with.
 pub use fts_core::adif::{UtcTime, band_of};
 pub use fts_core::grid::Grid;
 pub use fts_core::highlight::Colours;
+/// LoTW as an interface reads and answers it: the question (`run::Question`) and the answer to
+/// it (`run::Reply`), how a request ended (`run::Summary`), where one has got to
+/// (`page::Stage`), TQSL as it was found (`tqsl::Install`).
+pub use fts_core::lotw;
+use fts_core::lotw::page::Stage;
+use fts_core::lotw::report::Network;
+use fts_core::lotw::run::{Ending, QUIET_BATCH, Question, Summary};
+use fts_core::lotw::tqsl::{self, Exit, Install};
 pub use fts_core::marks::{Doubt, Marks};
 pub use fts_core::message::is_callsign;
 pub use fts_core::qso::{Automation, Tx};
+/// What is new in a release, and what a copy of the program can do about one.
+pub use fts_core::release::{Notes, Way};
 
+/// The LoTW password as a command carries it, and where it is kept.
+pub use crate::lotw::secret::{Kept, Password};
 use crate::settings::{Rig, Settings, Waterfall};
 
 /// What an interface asks of the engine.
@@ -35,6 +47,22 @@ pub enum EngineCommand {
     Settings(Box<Settings>),
     /// The QRZ.com password. It is kept with the settings and never sent back in an event.
     QrzPassword(String),
+    /// The password of the LoTW account the settings name (`lotw.login`: set the login first,
+    /// the password is kept for that login and a changed login forgets it). Empty forgets it.
+    /// It is kept in the system's password store, or in memory where the system has none
+    /// ([`LotwStatus::password`] says which); never in the settings file, and never sent back.
+    LotwPassword(Password),
+    /// "Look again": look for TQSL and its Station Locations anew ([`LotwStatus::tqsl`]).
+    LotwFindTqsl,
+    /// "Check the login": ask LoTW whether it takes the login with its password
+    /// ([`LotwStatus::login_check`]).
+    LotwCheckLogin,
+    /// The operator's answer to [`LotwStatus::question`]: send or cancel, by the id of the
+    /// request it answers. One that names another request than the one asking is dropped.
+    LotwAnswer(lotw::run::Reply),
+    /// "Stop": end the request in work. With none in work it does nothing, and it is not
+    /// remembered for the next.
+    LotwStop,
     /// Which sound devices there are: answered with [`EngineEvent::Devices`].
     ListDevices,
     /// Which transceivers Hamlib knows and which serial ports there are, for the "Rig:" and
@@ -46,6 +74,18 @@ pub enum EngineCommand {
     UpdateHamlib,
     /// "Revert Update": the library the update replaced, from the next start.
     RevertHamlibUpdate,
+    /// "Check now": the newest release is asked for at once, whatever "check for updates"
+    /// says, and a newer version is announced again even if its notice was closed. How it goes
+    /// comes as [`EngineEvent::Update`].
+    CheckUpdate,
+    /// The notice of the newer version is closed: that version is not announced again, a
+    /// newer one is.
+    DismissUpdate,
+    /// "Update", where this copy can ([`Way::Install`]): the installer of the newer version is
+    /// fetched, checked and started, and the engine says [`EngineEvent::Quit`]. Only the
+    /// operator's word starts it. Refused while "Enable Tx" is on, the station transmits or
+    /// tunes, or a QSO is in progress: [`UpdateStatus::failed`] says which.
+    InstallUpdate,
     /// "Test CAT": the transceiver run with these settings, not kept yet, in place of the
     /// settings' own; how it goes comes as [`EngineEvent::Rig`]. `None` puts the settings' own
     /// back, as closing the settings does; new settings end the test too.
@@ -246,6 +286,8 @@ pub enum EngineEvent {
     Ignored(Vec<String>),
     /// The WebSocket endpoint uahamaward.com connects to.
     Site(SiteStatus),
+    /// LoTW: TQSL as found, the password's place, the request in work and its question.
+    Lotw(LotwStatus),
     /// The program's clock against the computer's.
     Clock(ClockStatus),
     /// What QRZ.com said.
@@ -272,10 +314,109 @@ pub enum EngineEvent {
     FreeChoice(FreeChoice),
     /// The recordings given to [`EngineCommand::Playback`] have all been decoded.
     PlaybackDone,
+    /// "A newer version is out": whether there is one, what this copy can do about it, and how
+    /// an update goes.
+    Update(UpdateStatus),
+    /// The installer of the newer version has been started and waits for the program to end:
+    /// the application closes, as by its own "Exit", and the installer starts it again.
+    Quit,
     /// Something the operator should know.
     Notice(Notice),
     /// The engine has ended.
     Stopped,
+}
+
+/// "A newer version is out", and how updating to it goes.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct UpdateStatus {
+    /// How asking for the newest release went the last time.
+    pub check: UpdateCheck,
+    /// The newer version there is, until the operator closes its notice.
+    pub available: Option<UpdateOffer>,
+    /// The update under way.
+    pub step: Option<UpdateStep>,
+    /// Why the update last asked for did not happen: gone when one is asked for again.
+    pub failed: Option<UpdateFailure>,
+}
+
+/// How asking for the newest release went.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum UpdateCheck {
+    /// Nothing to say: it was not asked for yet, or a newer version is out.
+    #[default]
+    Idle,
+    /// It is being asked for.
+    Asking,
+    /// It is no newer than this copy.
+    Newest,
+    /// "Check now" had no answer, or none that reads. The program's own question, once a day,
+    /// says nothing then and is asked again later.
+    NoAnswer,
+}
+
+/// A newer version, and what this copy can do about it.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct UpdateOffer {
+    /// The version that is out; this copy's is [`View::version`](crate::View::version).
+    pub version: String,
+    /// What is new in it, in English and in Ukrainian, as its author wrote it: to be shown as
+    /// text.
+    pub notes: Notes,
+    /// Update with one press ([`EngineCommand::InstallUpdate`]), or only fetch `file` by hand,
+    /// and why.
+    pub way: Way,
+    /// The file of the release that is this copy's own; none with [`Way::NoFile`].
+    pub file: Option<UpdateFile>,
+    /// The release's page, for a browser.
+    pub page: String,
+}
+
+/// A file of a release: its name, where a browser fetches it from, and its length, bytes.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct UpdateFile {
+    pub name: String,
+    pub address: String,
+    pub size: u64,
+}
+
+/// How far an update has got.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum UpdateStep {
+    /// The installer is being fetched: bytes so far, of how many.
+    Downloading { done: u64, total: u64 },
+    /// What came is being checked against the release's size and SHA256.
+    Verifying,
+    /// The installer is running: the program ends ([`EngineEvent::Quit`]) and is started again.
+    Installing,
+}
+
+/// Why an update did not happen.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum UpdateFailure {
+    /// Refused: "Enable Tx" is on.
+    TxEnabled,
+    /// Refused: a transmission is under way.
+    Transmitting,
+    /// Refused: Tune is on.
+    Tuning,
+    /// Refused: "Test PTT" is on.
+    TestPtt,
+    /// Refused: a QSO is in progress, with a report sent or received and not in the log yet.
+    Qso,
+    /// Refused: a request to LoTW is in work, and what became of it would be lost.
+    Lotw,
+    /// The installer could not be fetched.
+    Download,
+    /// What came is not the release's file, by its size or its SHA256. Nothing of it is kept.
+    Mismatch,
+    /// The installer could not be written to the configuration folder.
+    Disk,
+    /// The installer could not be started.
+    Launch,
 }
 
 /// A DXCC entity of `cty.dat`, as the list of the country filter shows it.
@@ -725,6 +866,147 @@ pub struct Logged {
     pub simulated: bool,
 }
 
+/// Everything of LoTW an interface shows, as it is now. All of it is data: an interface writes
+/// the words. The password is not in it, only where it is kept.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct LotwStatus {
+    /// The program was started in the test mode: everything is done but the upload.
+    pub test_only: bool,
+    /// The TQSL program found: the settings' own, or the installed one. None when there is none.
+    pub tqsl_path: Option<PathBuf>,
+    /// What that TQSL says its version is, and the Station Locations of its folder. One that
+    /// cannot be used (`!tqsl.usable()`) is missing or too old to test sign. As JSON it says
+    /// so itself, `usable`, for the page, which cannot ask.
+    #[serde(serialize_with = "with_usable")]
+    pub tqsl: Install,
+    /// Where the password of the settings' login is kept; none when none is.
+    pub password: Option<Kept>,
+    /// How "check the login" went; none when it was not asked since the login or its password
+    /// last changed.
+    pub login_check: Option<LoginCheck>,
+    /// The request in work.
+    pub run: Option<LotwRun>,
+    /// What the operator is asked: answered with [`EngineCommand::LotwAnswer`]. It stays until
+    /// it is answered, the request is stopped, or the page that asked has gone.
+    pub question: Option<Question>,
+    /// How the last request ended. Where TQSL failed with an exit code, the JSON says beside
+    /// the code what it means ([`Exit::of`]), `exit`, for the page, which has no table of them.
+    #[serde(serialize_with = "with_exit")]
+    pub last: Option<Summary>,
+    /// The numbers of this program that an interface says in its sentences: written as JSON
+    /// for the page, and not read from one.
+    #[serde(skip_deserializing)]
+    pub limits: LotwLimits,
+}
+
+/// What the engine is built with, of all that a sentence about LoTW names.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct LotwLimits {
+    /// The most contacts that go unasked once the operator said so for their callsign.
+    pub quiet_batch: usize,
+    /// The oldest TQSL that will do: major and minor.
+    pub tqsl_oldest: (u32, u32),
+    /// How long one run of TQSL may take.
+    pub tqsl_run_seconds: u64,
+}
+
+impl Default for LotwLimits {
+    fn default() -> LotwLimits {
+        LotwLimits {
+            quiet_batch: QUIET_BATCH,
+            tqsl_oldest: tqsl::MIN_VERSION,
+            tqsl_run_seconds: tqsl::RUN_LIMIT_SECONDS,
+        }
+    }
+}
+
+/// TQSL as found, with whether it can be used ([`Install::usable`]) written beside what it is:
+/// an interface that reads JSON is told, and does not read versions itself.
+fn with_usable<S: Serializer>(tqsl: &Install, to: S) -> Result<S::Ok, S::Error> {
+    #[derive(Serialize)]
+    struct Shown<'a> {
+        #[serde(flatten)]
+        tqsl: &'a Install,
+        usable: bool,
+    }
+    let usable = tqsl.usable();
+    Shown { tqsl, usable }.serialize(to)
+}
+
+/// How the last request ended, and where it is an exit code of TQSL that ended it, what the
+/// code means, in a word: the one table of them is [`Exit::of`], and an interface that reads
+/// JSON looks its sentence up by the word.
+#[expect(
+    clippy::ref_option,
+    reason = "serde hands a field's serializer the field as it is kept"
+)]
+fn with_exit<S: Serializer>(last: &Option<Summary>, to: S) -> Result<S::Ok, S::Error> {
+    #[derive(Serialize)]
+    struct Shown<'a> {
+        #[serde(flatten)]
+        last: &'a Summary,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        exit: Option<&'static str>,
+    }
+    let shown = last.as_ref().map(|last| {
+        let exit = match &last.ending {
+            Ending::Tqsl(tqsl::Failure::Ended { code, .. }) => Some(exit_word(Exit::of(*code))),
+            _ => None,
+        };
+        Shown { last, exit }
+    });
+    shown.serialize(to)
+}
+
+/// What an exit of TQSL is called in JSON.
+fn exit_word(exit: Exit) -> &'static str {
+    match exit {
+        Exit::Cancelled => "cancelled",
+        Exit::Rejected => "rejected",
+        Exit::UnexpectedAnswer => "unexpected_answer",
+        Exit::Error => "error",
+        Exit::LogUnreadable => "log_unreadable",
+        Exit::FileUnwritable => "file_unwritable",
+        Exit::NotBegun => "not_begun",
+        Exit::Command => "command",
+        Exit::NoConnection => "no_connection",
+        Exit::Busy => "busy",
+        Exit::Other(_) => "other",
+        Exit::Abnormal => "abnormal",
+    }
+}
+
+/// A request of the site's page in work ([`EngineCommand::LotwStop`] ends it).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LotwRun {
+    /// The request's id: what an answer to its question names.
+    pub request: String,
+    /// The callsign it is for; none when the request names none, and is over at once.
+    pub station: Option<String>,
+    /// Where it has got to; none before its first step.
+    pub stage: Option<Stage>,
+    /// How far the stage has got, as the page that asked is told: contacts done, of this many.
+    pub done: usize,
+    pub total: usize,
+}
+
+/// How "check the login" went ([`EngineCommand::LotwCheckLogin`]).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum LoginCheck {
+    /// LoTW is being asked.
+    Checking,
+    /// LoTW took the login and its password.
+    Accepted,
+    /// LoTW answered with a page: its words, as far as they are shown.
+    Refused(String),
+    /// LoTW was not reached.
+    Failed(Network),
+    /// There is no password to check the login with.
+    NoPassword,
+}
+
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct SiteStatus {
     pub enabled: bool,
@@ -988,6 +1270,9 @@ mod tests {
             },
             EngineCommand::Waterfall(Waterfall::default()),
             EngineCommand::RescanLog,
+            EngineCommand::CheckUpdate,
+            EngineCommand::DismissUpdate,
+            EngineCommand::InstallUpdate,
         ];
         for c in commands {
             let json = serde_json::to_string(&c).unwrap();
@@ -1017,6 +1302,272 @@ mod tests {
             serde_json::to_string(&EngineEvent::Listening(Listening::SoundCard)).unwrap(),
             r#"{"listening":"sound_card"}"#
         );
+    }
+
+    /// The commands and the status of LoTW as a page writes and reads them; and a command that
+    /// carries the password does not print it.
+    #[test]
+    fn the_commands_and_the_status_of_lotw_as_json() {
+        use lotw::run::{Answer, Reply};
+        let reply = |answer| {
+            EngineCommand::LotwAnswer(Reply {
+                request: "r1".into(),
+                answer,
+            })
+        };
+        for (command, json) in [
+            (
+                EngineCommand::LotwPassword(Password::new("s3cret")),
+                r#"{"lotw_password":"s3cret"}"#,
+            ),
+            (EngineCommand::LotwFindTqsl, r#""lotw_find_tqsl""#),
+            (EngineCommand::LotwCheckLogin, r#""lotw_check_login""#),
+            (EngineCommand::LotwStop, r#""lotw_stop""#),
+            (
+                reply(Answer::Cancel),
+                r#"{"lotw_answer":{"request":"r1","answer":"cancel"}}"#,
+            ),
+            (
+                reply(Answer::Send { quiet: true }),
+                r#"{"lotw_answer":{"request":"r1","answer":{"send":{"quiet":true}}}}"#,
+            ),
+        ] {
+            assert_eq!(serde_json::to_string(&command).unwrap(), json);
+            assert_eq!(
+                serde_json::from_str::<EngineCommand>(json).unwrap(),
+                command
+            );
+        }
+        let printed = format!("{:?}", EngineCommand::LotwPassword(Password::new("s3cret")));
+        assert_eq!(printed, "LotwPassword(Password(***))");
+
+        let status = LotwStatus {
+            test_only: true,
+            password: Some(Kept::Memory),
+            login_check: Some(LoginCheck::Failed(Network::TimedOut)),
+            run: Some(LotwRun {
+                request: "r1".into(),
+                station: Some("UR3PKI".into()),
+                stage: Some(Stage::Sign),
+                done: 1,
+                total: 2,
+            }),
+            ..LotwStatus::default()
+        };
+        let event = EngineEvent::Lotw(status);
+        let json = serde_json::to_value(&event).unwrap();
+        assert_eq!(json["lotw"]["test_only"], true);
+        assert_eq!(json["lotw"]["password"], "memory");
+        assert_eq!(
+            json["lotw"]["login_check"],
+            serde_json::json!({"failed": "timed_out"})
+        );
+        assert_eq!(json["lotw"]["run"]["stage"], "sign");
+        assert_eq!(json["lotw"]["question"], serde_json::Value::Null);
+        assert_eq!(serde_json::from_value::<EngineEvent>(json).unwrap(), event);
+
+        // Whether the TQSL found can be used is the engine's to say, to a page too: one that
+        // is not found, one too old to test sign, and one that will do.
+        for (version, usable) in [(None, false), (Some("2.7.5"), false), (Some("2.8.7"), true)] {
+            let status = LotwStatus {
+                tqsl: Install {
+                    version: version.map(str::to_string),
+                    locations: Vec::new(),
+                },
+                ..LotwStatus::default()
+            };
+            assert_eq!(status.tqsl.usable(), usable);
+            let json = serde_json::to_value(&status).unwrap();
+            assert_eq!(
+                json["tqsl"],
+                serde_json::json!({"version": version, "locations": [], "usable": usable})
+            );
+            assert_eq!(serde_json::from_value::<LotwStatus>(json).unwrap(), status);
+        }
+
+        // A view written before the program knew of LoTW is read, with nothing of LoTW in it.
+        let mut view = serde_json::to_value(crate::View::default()).unwrap();
+        assert!(view.as_object_mut().unwrap().remove("lotw").is_some());
+        let view: crate::View = serde_json::from_value(view).unwrap();
+        assert_eq!(view.lotw, LotwStatus::default());
+        let mut view = crate::View::default();
+        view.apply(&event);
+        assert!(view.lotw.test_only && view.lotw.run.is_some());
+    }
+
+    /// What a page cannot ask the engine is written beside the status as JSON, and never read
+    /// back from it: what an exit code of TQSL means, in a word, and the numbers the engine is
+    /// built with that an interface says in its sentences.
+    #[test]
+    fn the_status_of_lotw_says_as_json_what_a_page_cannot_ask() {
+        use lotw::run::{Ending, QUIET_BATCH};
+        use lotw::tqsl::{self, Failure};
+        let ended = |ending| LotwStatus {
+            last: Some(Summary {
+                request: "r1".into(),
+                station: Some("UR3PKI".into()),
+                ending,
+                uploaded: 0,
+                signed_before: 0,
+                in_lotw: 0,
+                confirmed: 0,
+                absent: 0,
+                rejected: 0,
+                held_back: 0,
+            }),
+            ..LotwStatus::default()
+        };
+        for (code, word) in [
+            (Some(1), "cancelled"),
+            (Some(2), "rejected"),
+            (Some(3), "unexpected_answer"),
+            (Some(5), "error"),
+            (Some(6), "log_unreadable"),
+            (Some(7), "file_unwritable"),
+            (Some(8), "not_begun"),
+            (Some(10), "command"),
+            (Some(11), "no_connection"),
+            (Some(13), "busy"),
+            (Some(42), "other"),
+            (None, "abnormal"),
+        ] {
+            let said = "Unable to connect".to_string();
+            let status = ended(Ending::Tqsl(Failure::Ended { code, said }));
+            let json = serde_json::to_value(&status).unwrap();
+            assert_eq!(json["last"]["exit"], word, "{code:?}");
+            // The code and TQSL's words are where they were, and the word is not read back.
+            assert_eq!(
+                json["last"]["ending"],
+                serde_json::json!({"tqsl": {"ended": {"code": code, "said": "Unable to connect"}}})
+            );
+            assert_eq!(json["last"]["request"], "r1");
+            assert_eq!(serde_json::from_value::<LotwStatus>(json).unwrap(), status);
+        }
+        // An ending that is no exit of TQSL has no such word.
+        for ending in [Ending::Declined, Ending::Tqsl(Failure::Mismatch)] {
+            let json = serde_json::to_value(ended(ending)).unwrap();
+            assert_eq!(json["last"].get("exit"), None, "{json}");
+        }
+        assert_eq!(
+            serde_json::to_value(LotwStatus::default()).unwrap()["last"],
+            serde_json::Value::Null
+        );
+
+        let status = ended(Ending::Declined);
+        let mut json = serde_json::to_value(&status).unwrap();
+        let (major, minor) = tqsl::MIN_VERSION;
+        assert_eq!(
+            json["limits"],
+            serde_json::json!({
+                "quiet_batch": QUIET_BATCH,
+                "tqsl_oldest": [major, minor],
+                "tqsl_run_seconds": tqsl::RUN_LIMIT_SECONDS,
+            })
+        );
+        // They are this program's own: what a JSON says of them changes nothing, and a status
+        // written without them, or without the word of an exit, is read as it was.
+        json["limits"]["quiet_batch"] = serde_json::json!(5);
+        let read: LotwStatus = serde_json::from_value(json.clone()).unwrap();
+        assert_eq!(read, status);
+        let again = serde_json::to_value(&read).unwrap();
+        assert_eq!(again["limits"]["quiet_batch"], QUIET_BATCH);
+        assert!(json.as_object_mut().unwrap().remove("limits").is_some());
+        assert_eq!(serde_json::from_value::<LotwStatus>(json).unwrap(), status);
+    }
+
+    /// "A newer version is out" goes to a page as data: every word of it is one of a few.
+    #[test]
+    fn an_update_goes_to_json_as_data() {
+        let status = UpdateStatus {
+            check: UpdateCheck::NoAnswer,
+            available: Some(UpdateOffer {
+                version: "0.2.0".into(),
+                notes: Notes {
+                    en: "What is new.".into(),
+                    uk: "Що нового.".into(),
+                },
+                way: Way::Install,
+                file: Some(UpdateFile {
+                    name: "setup.exe".into(),
+                    address: "https://example.org/setup.exe".into(),
+                    size: 7,
+                }),
+                page: "https://example.org/v0.2.0".into(),
+            }),
+            step: Some(UpdateStep::Downloading { done: 3, total: 7 }),
+            failed: Some(UpdateFailure::TxEnabled),
+        };
+        let event = EngineEvent::Update(status);
+        let json = serde_json::to_string(&event).unwrap();
+        assert_eq!(
+            json,
+            concat!(
+                r#"{"update":{"check":"no_answer","available":{"version":"0.2.0","#,
+                r#""notes":{"en":"What is new.","uk":"Що нового."},"way":"install","#,
+                r#""file":{"name":"setup.exe","address":"https://example.org/setup.exe","size":7},"#,
+                r#""page":"https://example.org/v0.2.0"},"#,
+                r#""step":{"downloading":{"done":3,"total":7}},"failed":"tx_enabled"}}"#
+            )
+        );
+        assert_eq!(serde_json::from_str::<EngineEvent>(&json).unwrap(), event);
+        let words = |values: &[serde_json::Value]| {
+            let words = values.iter().map(|v| v.as_str().unwrap().to_string());
+            words.collect::<Vec<_>>()
+        };
+        let to = |v| serde_json::to_value(v).unwrap();
+        let checks = [
+            UpdateCheck::Idle,
+            UpdateCheck::Asking,
+            UpdateCheck::Newest,
+            UpdateCheck::NoAnswer,
+        ];
+        assert_eq!(
+            words(&checks.map(to)),
+            ["idle", "asking", "newest", "no_answer"]
+        );
+        let to = |v| serde_json::to_value(v).unwrap();
+        let steps = [UpdateStep::Verifying, UpdateStep::Installing];
+        assert_eq!(words(&steps.map(to)), ["verifying", "installing"]);
+        let to = |v| serde_json::to_value(v).unwrap();
+        let failures = [
+            UpdateFailure::TxEnabled,
+            UpdateFailure::Transmitting,
+            UpdateFailure::Tuning,
+            UpdateFailure::TestPtt,
+            UpdateFailure::Qso,
+            UpdateFailure::Lotw,
+            UpdateFailure::Download,
+            UpdateFailure::Mismatch,
+            UpdateFailure::Disk,
+            UpdateFailure::Launch,
+        ];
+        assert_eq!(
+            words(&failures.map(to)),
+            [
+                "tx_enabled",
+                "transmitting",
+                "tuning",
+                "test_ptt",
+                "qso",
+                "lotw",
+                "download",
+                "mismatch",
+                "disk",
+                "launch"
+            ]
+        );
+        assert_eq!(
+            serde_json::to_string(&EngineEvent::Quit).unwrap(),
+            r#""quit""#
+        );
+        // A page's three words for it.
+        for (word, command) in [
+            ("check_update", EngineCommand::CheckUpdate),
+            ("dismiss_update", EngineCommand::DismissUpdate),
+            ("install_update", EngineCommand::InstallUpdate),
+        ] {
+            assert_eq!(serde_json::to_value(&command).unwrap(), word);
+        }
     }
 
     #[test]

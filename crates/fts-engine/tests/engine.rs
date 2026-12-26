@@ -15,9 +15,11 @@ use std::time::{Duration, Instant};
 
 use fts_decode::{Ft8Session, Wave as DecodeWave};
 use fts_engine::api::{Automation, Listening, MeterKind, QrzAnswer, RigStatus, Tx, Wave};
+use fts_engine::api::{UpdateFailure, UpdateStatus, UpdateStep, Way};
 use fts_engine::playback::{period_from_name, read_wav};
 use fts_engine::rx::Timing;
 use fts_engine::settings::{PttMethod, RigKind};
+use fts_engine::update::{Arch, Build, Os, Program, Updates};
 use fts_engine::{Engine, EngineCommand, EngineEvent, EngineEvents, Options, Settings, settings};
 use mfsk_core::encoder::{TxAudio, encode};
 
@@ -763,6 +765,268 @@ fn a_transceiver_through_the_hamlib_library() {
     engine.send(EngineCommand::HaltTx);
     let s = rig_status(&events, |s| s.connected && !s.ptt);
     assert!(s.meters.iter().all(|m| m.value.is_none()), "{s:?}");
+    engine.send(EngineCommand::Shutdown);
+    until(&events, |e| *e == EngineEvent::Stopped);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+type SitePage = tungstenite::WebSocket<tungstenite::stream::MaybeTlsStream<std::net::TcpStream>>;
+
+/// The next frame a page of the site is sent, without the time it was sent at.
+fn frame(page: &mut SitePage) -> serde_json::Value {
+    loop {
+        let message = page.read().expect("a frame");
+        if message.is_text() {
+            let mut frame: serde_json::Value =
+                serde_json::from_str(message.to_text().unwrap()).unwrap();
+            let stamp = frame.as_object_mut().unwrap().remove("timestamp");
+            assert!(stamp.is_some_and(|stamp| stamp.is_string()), "{frame}");
+            return frame;
+        }
+    }
+}
+
+/// LoTW as an application drives it. A program without a window tells the engine how many pages
+/// of its own are connected: a page of the site is offered LoTW from the first of them to the
+/// last, and a request that comes when there is none is refused before anything is done with
+/// it. These settings choose no callsign for LoTW, so a request the engine does take up ends at
+/// once: the interfaces are shown how, and the page is answered.
+#[test]
+fn lotw_is_offered_while_the_application_says_an_interface_is_there() {
+    use fts_engine::api::lotw::run::Ending;
+    use tungstenite::client::IntoClientRequest;
+
+    let dir = temp_dir("lotw");
+    let mut s = Settings::default();
+    s.udp.enabled = false;
+    s.site.enabled = true;
+    s.site.port = 0;
+    settings::save(&dir, &s, "").unwrap();
+    let (engine, events) = Engine::start(Options {
+        config_dir: Some(dir.clone()),
+        ..Options::default()
+    })
+    .unwrap();
+    let port = until(
+        &events,
+        |e| matches!(e, EngineEvent::Site(site) if site.port.is_some()),
+    )
+    .into_iter()
+    .find_map(|e| match e {
+        EngineEvent::Site(site) => site.port,
+        _ => None,
+    })
+    .unwrap();
+
+    let mut request = format!("ws://127.0.0.1:{port}/ws")
+        .into_client_request()
+        .unwrap();
+    let origin = "https://uahamaward.com".parse().unwrap();
+    request.headers_mut().append("Origin", origin);
+    let (mut page, _) = tungstenite::connect(request).unwrap();
+    if let tungstenite::stream::MaybeTlsStream::Plain(stream) = page.get_ref() {
+        stream
+            .set_read_timeout(Some(Duration::from_secs(60)))
+            .unwrap();
+    }
+    let hello = frame(&mut page);
+    assert_eq!(hello["type"], "hello");
+    assert_eq!(hello["info"].get("lotw"), None, "no interface: no offer");
+
+    let sync = |id: &str| {
+        let adif = "<CALL:6>DL1ABC<QSO_DATE:8>20261220<TIME_ON:6>101500<BAND:3>20m<MODE:2>CW\
+                    <STATION_CALLSIGN:6>UR3PKI<EOR>";
+        let frame = serde_json::json!({
+            "type": "lotw_sync",
+            "id": id,
+            "station": "UR3PKI",
+            "header": "<ADIF_VER:5>3.1.7<EOH>",
+            "upload": [{"id": "q0", "adif": adif}],
+            "check": [],
+        });
+        tungstenite::Message::text(frame.to_string())
+    };
+    // The answer to a request, past what the page is told of its progress.
+    let answer = |page: &mut SitePage, id: &str| loop {
+        let frame = frame(page);
+        assert_eq!(frame["id"], id, "{frame}");
+        if frame["type"] == "lotw_result" {
+            return frame;
+        }
+        assert_eq!(frame["type"], "lotw_progress", "{frame}");
+    };
+    page.send(sync("r1")).unwrap();
+    assert_eq!(answer(&mut page, "r1")["status"], "failed");
+
+    engine.interfaces(1);
+    assert_eq!(
+        frame(&mut page),
+        serde_json::json!({
+            "type": "lotw_status",
+            "lotw": {"tqsl": null, "stations": [], "login": false},
+        })
+    );
+    page.send(sync("r2")).unwrap();
+    assert_eq!(answer(&mut page, "r2")["status"], "failed");
+    let shown = until(
+        &events,
+        |e| matches!(e, EngineEvent::Lotw(lotw) if lotw.run.is_none() && lotw.last.is_some()),
+    );
+    let lasts: Vec<(String, Ending)> = shown
+        .iter()
+        .filter_map(|e| match e {
+            EngineEvent::Lotw(lotw) => lotw.last.clone(),
+            _ => None,
+        })
+        .map(|last| (last.request, last.ending))
+        .collect();
+    // The request that was refused was never in work; the one taken up was read, and is for a
+    // callsign the settings do not have.
+    assert_eq!(lasts, [("r2".to_string(), Ending::NotChosen)]);
+    assert!(
+        shown.iter().any(|e| matches!(
+            e,
+            EngineEvent::Lotw(lotw) if lotw.run.as_ref().is_some_and(|run| run.request == "r2")
+        )),
+        "the request in work was shown"
+    );
+
+    // The last page of the program's own has gone: as any thread of the application says it.
+    assert!(engine.sender().interfaces(0));
+    assert_eq!(
+        frame(&mut page),
+        serde_json::json!({"type": "lotw_status", "lotw": null})
+    );
+    page.send(sync("r3")).unwrap();
+    assert_eq!(answer(&mut page, "r3")["status"], "failed");
+
+    engine.send(EngineCommand::Shutdown);
+    let rest = until(&events, |e| *e == EngineEvent::Stopped);
+    assert!(
+        rest.iter().all(|e| !matches!(e, EngineEvent::Lotw(_))),
+        "a refused request changes nothing the interfaces show"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// A stand-in for the project's releases: each of the paths is answered with its body and
+/// anything else with 404. With its address, the first line of every request it took.
+fn releases(answers: Vec<(String, Vec<u8>)>) -> (String, Arc<Mutex<Vec<String>>>) {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let address = format!("http://{}", listener.local_addr().unwrap());
+    let asked = Arc::new(Mutex::new(Vec::new()));
+    let a = asked.clone();
+    std::thread::spawn(move || {
+        for stream in listener.incoming() {
+            let Ok(mut stream) = stream else { return };
+            let mut lines = BufReader::new(stream.try_clone().unwrap()).lines();
+            let first = lines.next().and_then(Result::ok).unwrap_or_default();
+            // The rest of the request, to the empty line that ends it.
+            let _ = lines.find(|line| line.as_ref().map_or(true, String::is_empty));
+            let path = first.split(' ').nth(1).unwrap_or_default();
+            let body = answers.iter().find(|(p, _)| p == path).map(|(_, b)| b);
+            let head = match body {
+                Some(body) => format!("HTTP/1.1 200 OK\r\nContent-Length: {}\r\n", body.len()),
+                None => "HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\n".to_string(),
+            };
+            let head = format!("{head}Connection: close\r\n\r\n");
+            // Kept before it is answered: whoever has the answer finds the request here.
+            a.lock().unwrap().push(first);
+            let _ = stream.write_all(head.as_bytes());
+            let _ = stream.write_all(body.map_or(&[][..], Vec::as_slice));
+        }
+    });
+    (address, asked)
+}
+
+/// "A newer version is out", as a program starts the engine for it: told what copy it is, the
+/// engine asks for the newest release by itself, shortly after its start, and tells of the
+/// newer one. What an earlier update left in the configuration folder is gone by then. And a
+/// file that is not the release's, by its SHA256, is fetched and never started.
+#[test]
+fn a_newer_version_is_asked_for_and_told_of() {
+    const SETUP: &str = "ft-station-windows-x86_64-setup.exe";
+    let dir = temp_dir("update");
+    let staged = dir.join("update").join("setup.exe");
+    std::fs::create_dir_all(dir.join("update")).unwrap();
+    std::fs::write(&staged, b"what an update left").unwrap();
+    let another = b"not the installer of the release".to_vec();
+    let manifest = format!(
+        r#"{{"version": "999.0.0", "notes": {{"en": "What is new.", "uk": "Що нового."}},
+            "files": [{{"file": "{SETUP}", "kind": "installer", "os": "windows",
+                        "arch": "x86_64", "size": {}, "sha256": "{}"}}]}}"#,
+        another.len(),
+        "0".repeat(64)
+    );
+    let (address, asked) = releases(vec![
+        ("/latest/download/manifest.json".into(), manifest.into()),
+        (format!("/download/v999.0.0/{SETUP}"), another),
+    ]);
+    settings::save(&dir, &quiet(Settings::default()), "").unwrap();
+    let before = Instant::now();
+    let (engine, events) = Engine::start(Options {
+        config_dir: Some(dir.clone()),
+        updates: Some(Updates {
+            program: Some(Program {
+                build: Build::Web,
+                os: Os::Windows,
+                arch: Arch::X86_64,
+                installed: true,
+                arguments: false,
+            }),
+            releases: address.clone(),
+            proxy: None,
+        }),
+        ..Options::default()
+    })
+    .unwrap();
+    let update = |e: &EngineEvent| match e {
+        EngineEvent::Update(u) => Some(u.clone()),
+        _ => None,
+    };
+    let told: Vec<UpdateStatus> = until(&events, |e| update(e).is_some())
+        .iter()
+        .filter_map(update)
+        .collect();
+    assert!(
+        before.elapsed() > Duration::from_secs(4),
+        "not as it starts"
+    );
+    let offer = told[0].available.clone().unwrap();
+    assert_eq!(
+        (offer.version.as_str(), offer.way),
+        ("999.0.0", Way::Install)
+    );
+    assert_eq!(offer.notes.uk, "Що нового.");
+    let file = offer.file.unwrap();
+    assert_eq!(file.address, format!("{address}/download/v999.0.0/{SETUP}"));
+    assert!(
+        !staged.exists(),
+        "what an update left is cleared at the start"
+    );
+
+    engine.send(EngineCommand::InstallUpdate);
+    let told = until(&events, |e| update(e).is_some_and(|u| u.failed.is_some()));
+    assert!(!told.contains(&EngineEvent::Quit));
+    let told: Vec<UpdateStatus> = told.iter().filter_map(update).collect();
+    let total = file.size;
+    let first = Some(UpdateStep::Downloading { done: 0, total });
+    assert_eq!(told[0].step, first);
+    let last = &told[told.len() - 1];
+    assert_eq!(
+        (last.step, last.failed),
+        (None, Some(UpdateFailure::Mismatch))
+    );
+    let written = std::fs::read_dir(dir.join("update")).unwrap().count();
+    assert_eq!(written, 0, "nothing of it was written");
+    let asked = asked.lock().unwrap().clone();
+    assert_eq!(
+        asked,
+        [
+            "GET /latest/download/manifest.json HTTP/1.1".to_string(),
+            format!("GET /download/v999.0.0/{SETUP} HTTP/1.1"),
+        ]
+    );
     engine.send(EngineCommand::Shutdown);
     until(&events, |e| *e == EngineEvent::Stopped);
     let _ = std::fs::remove_dir_all(&dir);

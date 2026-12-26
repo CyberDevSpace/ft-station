@@ -16,11 +16,13 @@ use std::process::ExitCode;
 
 use ft_station_web::{Access, DEFAULT_PORT, Hub, Reach, serve, serve_by_setting};
 use fts_engine::api::{Level, Notice};
-use fts_engine::{Engine, EngineCommand, EngineEvent, Options};
+use fts_engine::update::{Build, Updates};
+use fts_engine::{Engine, EngineCommand, EngineEvent, LotwOptions, Options};
+use tokio::sync::{oneshot, watch};
 
 const USAGE: &str = "\
 usage: ft-station-web [--listen ADDRESS:PORT] [--allow-host NAME]... [--config DIR]
-                      [--no-browser] [--no-monitor]
+                      [--no-browser] [--no-monitor] [--lotw-test]
 
   --listen ADDRESS:PORT  where to serve the page. Unless given it is 127.0.0.1:7074, and
                          every address of the machine while the settings open the page
@@ -31,7 +33,8 @@ usage: ft-station-web [--listen ADDRESS:PORT] [--allow-host NAME]... [--config D
   --config DIR           settings, log and cty.dat in DIR instead of the system's
                          configuration folder
   --no-browser           do not open the page in a browser
-  --no-monitor           do not listen to the sound card at start";
+  --no-monitor           do not listen to the sound card at start
+  --lotw-test            LoTW: do everything but the upload, nothing is sent";
 
 struct Args {
     /// `--listen`; without it the settings say where the page is served.
@@ -40,6 +43,8 @@ struct Args {
     config_dir: Option<PathBuf>,
     browser: bool,
     monitor: bool,
+    /// LoTW's test mode: a request is walked to its upload and stops there.
+    lotw_test: bool,
 }
 
 impl Args {
@@ -58,6 +63,7 @@ fn parse(mut args: impl Iterator<Item = String>) -> Result<Args, String> {
         config_dir: None,
         browser: true,
         monitor: true,
+        lotw_test: false,
     };
     while let Some(arg) = args.next() {
         let mut value = |name: &str| args.next().ok_or(format!("{name} needs a value"));
@@ -73,6 +79,7 @@ fn parse(mut args: impl Iterator<Item = String>) -> Result<Args, String> {
             "--config" => a.config_dir = Some(PathBuf::from(value("--config")?)),
             "--no-browser" => a.browser = false,
             "--no-monitor" => a.monitor = false,
+            "--lotw-test" => a.lotw_test = true,
             "-h" | "--help" => return Err(String::new()),
             other => return Err(format!("unknown argument {other}")),
         }
@@ -121,35 +128,41 @@ async fn run(args: Args) -> Result<(), String> {
         config_dir: args.config_dir,
         cty_fallbacks: fts_engine::settings::cty_files(),
         speaker: true,
+        // No window: the question before an upload is shown by a page, so LoTW is offered to
+        // the site's pages only while one is connected, as the hub below counts them.
+        lotw: LotwOptions {
+            test_only: args.lotw_test,
+            ..LotwOptions::of_this_computer()
+        },
+        updates: Some(Updates::of(Build::Web)),
     })
     .map_err(|e| format!("the engine: {e}"))?;
-    let hub = Hub::new({
-        let sender = engine.sender();
-        move |c| {
-            sender.send(c);
-        }
-    });
-    let (ended, engine_ended) = tokio::sync::oneshot::channel::<()>();
+    let hub = Hub::counting(
+        {
+            let sender = engine.sender();
+            move |c| {
+                sender.send(c);
+            }
+        },
+        {
+            let sender = engine.sender();
+            move |pages| {
+                sender.interfaces(pages);
+            }
+        },
+    );
+    let (ended, engine_ended) = oneshot::channel::<()>();
+    // The engine has started the installer of a newer version, which waits for the program to
+    // end.
+    let (quit, quit_said) = oneshot::channel::<()>();
     // The setting that opens the page to the local network, as the engine last told it.
-    let (lan, mut lan_set) = tokio::sync::watch::channel(false);
+    let (lan, mut lan_set) = watch::channel(false);
     let pump = std::thread::Builder::new()
         .name("events".into())
         .spawn({
             let hub = hub.clone();
             move || {
-                while let Some(e) = events.recv() {
-                    let stopped = e == EngineEvent::Stopped;
-                    if let EngineEvent::Started { settings, .. } | EngineEvent::Settings(settings) =
-                        &e
-                    {
-                        let on = settings.web.lan;
-                        lan.send_if_modified(|was| std::mem::replace(was, on) != on);
-                    }
-                    hub.publish(&e);
-                    if stopped {
-                        break;
-                    }
-                }
+                relay(|| events.recv(), &hub, &lan, quit);
                 let _ = ended.send(());
             }
         })
@@ -210,12 +223,44 @@ async fn run(args: Args) -> Result<(), String> {
     let result = tokio::select! {
         r = server => r.map_err(|e| e.to_string()),
         () = stop_signal() => Ok(()),
+        // As by Ctrl+C: the installer starts the program again when it is done.
+        Ok(()) = quit_said => Ok(()),
         _ = engine_ended => Err("the engine stopped".to_string()),
     };
     // Transmitting stopped, PTT released, the sound card closed: then the end.
     drop(engine);
     let _ = pump.join();
     result
+}
+
+/// The engine's events, each to every page, until the engine has stopped or there are no more.
+/// `lan` is kept at the setting that opens the page to the local network; `quit` is told when
+/// the engine says the application is to close ([`EngineEvent::Quit`]), and the events go on
+/// to the pages after it, as the engine ends.
+fn relay(
+    mut next: impl FnMut() -> Option<EngineEvent>,
+    hub: &Hub,
+    lan: &watch::Sender<bool>,
+    quit: oneshot::Sender<()>,
+) {
+    let mut quit = Some(quit);
+    while let Some(e) = next() {
+        let stopped = e == EngineEvent::Stopped;
+        if let EngineEvent::Started { settings, .. } | EngineEvent::Settings(settings) = &e {
+            let on = settings.web.lan;
+            lan.send_if_modified(|was| std::mem::replace(was, on) != on);
+        }
+        if e == EngineEvent::Quit
+            && let Some(quit) = quit.take()
+        {
+            // Nobody waits for it any more when the program is ending already.
+            let _ = quit.send(());
+        }
+        hub.publish(&e);
+        if stopped {
+            break;
+        }
+    }
 }
 
 /// The address a browser on this machine opens: a server on every address is on this one too.
@@ -321,7 +366,8 @@ mod tests {
         let a = args(&[]).unwrap();
         assert_eq!(a.listen, None, "the settings say where");
         assert!(a.first().ip().is_loopback(), "{}", a.first());
-        assert!(a.browser && a.monitor);
+        assert!(a.browser && a.monitor && !a.lotw_test);
+        assert!(args(&["--lotw-test"]).unwrap().lotw_test);
         let a = args(&[
             "--listen",
             "0.0.0.0:8000",
@@ -338,5 +384,33 @@ mod tests {
         assert!(args(&["--listen", "nowhere"]).is_err());
         assert!(args(&["--listen"]).is_err());
         assert!(args(&["--transmit"]).is_err());
+    }
+
+    /// When the engine has started the installer of a newer version the program is told to
+    /// close, once, and the pages go on hearing the engine until it has stopped.
+    #[test]
+    fn the_program_is_told_to_close_when_the_engine_says_so() {
+        let hub = Hub::new(|_| {});
+        let (lan, _) = watch::channel(false);
+        let (quit, mut said) = oneshot::channel();
+        let mut events = [
+            EngineEvent::Hidden(1),
+            EngineEvent::Quit,
+            EngineEvent::Quit,
+            EngineEvent::Hidden(2),
+            EngineEvent::Stopped,
+            EngineEvent::Hidden(3),
+        ]
+        .into_iter();
+        relay(|| events.next(), &hub, &lan, quit);
+        assert_eq!(said.try_recv(), Ok(()));
+        // It went on past "quit" to the engine's end, and no further.
+        assert_eq!(events.next(), Some(EngineEvent::Hidden(3)));
+
+        // An engine that ends without saying so closes nothing: its end is told apart.
+        let (quit, mut said) = oneshot::channel();
+        let mut events = [EngineEvent::Hidden(1), EngineEvent::Stopped].into_iter();
+        relay(|| events.next(), &hub, &lan, quit);
+        assert!(said.try_recv().is_err());
     }
 }

@@ -115,6 +115,40 @@ Both keep their settings and the log in the same place, the system's configurati
 
 **Whoever opens the page controls the station, transmitting included.** Open it only on a network you trust.
 
+## Sending your log to LoTW
+
+The "LoTW" button of your personal logbook on [uahamaward.com](https://uahamaward.com) sends your contacts to Logbook of The World through this program. The site's page hands the contacts to the program on your computer; the program has TQSL sign and upload them, and tells the page what became of each one. The site never gets your callsign certificate or your LoTW password.
+
+**What you need**
+- TQSL 2.8 or newer on the same computer, with the callsign certificate and a Station Location for the callsign. The program looks for TQSL where its installer puts it; "Path to TQSL" on the tab names another place, and "Look again" looks anew after you changed something in TQSL.
+- In "Settings", the tab "LoTW": tick the callsign under "Callsigns to sign for" and choose its Station Location. Nothing is signed for a callsign that is not ticked.
+- Optional, on the same tab: your LoTW login and password. With a login the program first reads what LoTW already holds and does not send it again. Without one, everything this TQSL has not signed before is sent, what you uploaded from another program included. "Check the login" asks LoTW whether it takes the login and the password.
+- The logbook page of the site open in a browser on the same computer and connected to the program, as it is for logging QSOs.
+
+**What the program asks, and why**
+
+What is sent to LoTW cannot be deleted from it. So before anything is uploaded the program asks "Send to LoTW?": the desktop build in its window, over everything else there and with the keyboard on "Cancel"; the web build on its page. The question shows the callsign and its Station Location, how many contacts will be signed and uploaded, their days and modes, what is left out (already in LoTW, signed by this TQSL before, refused) and whether the comparison with LoTW worked. Up to that point TQSL has only checked the contacts, and nothing was sent. "Cancel" sends nothing, and the question waits for as long as you need.
+
+"Do not ask again for … when there are no more than 100 contacts" lets later small uploads of that callsign go without the question; the box "Do not ask before an upload…" beside the callsign on the tab is the same setting. The program still asks when the comparison with LoTW failed, when LoTW listed nothing although the site has contacts of those days as sent, and when LoTW holds another record with the same station close in time: such a contact would go as a second record if it is the same one, and the question shows it beside LoTW's.
+
+"Stop" on the tab ends the request in work. Stopped while TQSL was uploading, the next request shows what LoTW took.
+
+**"Compare only" on the site** signs nothing and sends nothing: the program reads what LoTW holds for the days of your contacts and tells the page which of them are there and which are confirmed. It needs the LoTW login and its password saved in the program, and TQSL found with the callsign ticked, as for an upload.
+
+**The password and the certificate**
+- The LoTW password is kept in the operating system's password store (the Windows password vault, `security` on macOS, `secret-tool` on Linux), not in the settings file. Where the system has no store, it is kept in memory until the program closes; the tab says which.
+- The program sends the password only to LoTW itself, over HTTPS, when it reads LoTW's list or checks the login. It is never sent to the site. With the web build you type it on the program's page, so from another device it travels to the program over your local network.
+- The program never reads the certificate: TQSL signs. Neither TQSL's files nor the certificate go anywhere.
+
+**Limits**
+- If the callsign certificate has a passphrase, TQSL asks for it in a window of its own. One run of TQSL is given 30 minutes.
+- On Windows, a Station Location whose name has letters outside ASCII cannot be chosen while TQSL has several Station Locations: rename it in TQSL and press "Look again".
+- The web build has no window, so it offers LoTW to the site only while its own page is open in a browser: that page is where it asks.
+- One request is worked at a time, and only for a page of uahamaward.com itself.
+- `--lotw-test` starts either build in a test mode that does everything but the upload.
+
+**Tried so far:** the program's own tests, with stand-ins for TQSL and for LoTW, and one run in the test mode on Windows 10 with a real TQSL 2.8.7, which signed made-up contacts and sent nothing. Nobody has yet sent a contact to LoTW with this program or compared a log with LoTW by it.
+
 ## Build from source
 
 Rust is needed; `rustup` picks the version that `rust-toolchain.toml` names. On Linux, the ALSA headers too.

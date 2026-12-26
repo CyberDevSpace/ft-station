@@ -1,0 +1,26 @@
+TQSL Version 2.8.7 [v2.8.7]
+Signing using Callsign UR3PKI, DXCC Entity UKRAINE
+
+Previously Signed QSO detected on line 4
+CALL: SP9XYZ
+QSO_DATE: 20261218
+TIME_ON: 201600
+BAND: 80M
+MODE: FT8
+FREQ: 3.573
+STATION_CALLSIGN: UR3PKI
+
+Previously Signed QSO detected on line 5
+CALL: OK1DEF
+QSO_DATE: 20261218
+TIME_ON: 202300
+BAND: 80M
+MODE: FT8
+FREQ: 3.574
+STATION_CALLSIGN: UR3PKI
+
+Signing using Callsign UR3PKI, DXCC Entity UKRAINE
+
+C:\Users\User\labtest\lotw\a.adi: wrote 4 records to C:\Users\User\labtest\lotw\D.tq7
+Note: TQSL has not recorded signing these QSOs. You can submit this log file to LoTW or discard it.
+Final Status: Success(0)

@@ -112,3 +112,15 @@ Name: "{autodesktop}\FT Station Web"; Filename: "{app}\ft-station-web.exe"; Comp
 [Run]
 Filename: "{app}\ft-station-desktop.exe"; Description: "{cm:LaunchProgram,FT Station}"; Components: desktop; Flags: nowait postinstall skipifsilent
 Filename: "{app}\ft-station-web.exe"; Description: "{cm:LaunchProgram,FT Station Web}"; Components: web and not desktop; Flags: nowait postinstall skipifsilent
+; an update a program started for itself (crates/fts-engine/src/update.rs) names that program,
+; /RELAUNCH=desktop or /RELAUNCH=web, and it is started again: as the operator who ran it, not
+; as the administrator Setup works as when the programs are installed for all users
+Filename: "{app}\ft-station-desktop.exe"; Components: desktop; Flags: nowait runasoriginaluser; Check: Relaunching('desktop')
+Filename: "{app}\ft-station-web.exe"; Components: web; Flags: nowait runasoriginaluser; Check: Relaunching('web')
+
+[Code]
+// Whether Setup was told to start the program `Build` again once it is installed.
+function Relaunching(Build: String): Boolean;
+begin
+  Result := ExpandConstant('{param:RELAUNCH|none}') = Build;
+end;
