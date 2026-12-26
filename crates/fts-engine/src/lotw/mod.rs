@@ -605,12 +605,11 @@ pub(crate) mod tests {
 
     #[test]
     fn tqsl_is_looked_for_where_each_system_keeps_it() {
+        // `PATH` as the system the test runs on writes it: Windows parts it with semicolons.
+        let path = std::env::join_paths(["/usr/local/bin", "", "/usr/bin", "/usr/bin"]).unwrap();
         let linux = read(
             System::Other,
-            &[
-                ("HOME", "/home/op"),
-                ("PATH", "/usr/local/bin::/usr/bin:/usr/bin"),
-            ],
+            &[("HOME", "/home/op"), ("PATH", path.to_str().unwrap())],
         );
         assert_eq!(linux.tqsl_dir.as_deref(), Some(Path::new("/home/op/.tqsl")));
         assert_eq!(

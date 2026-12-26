@@ -147,7 +147,7 @@ What is sent to LoTW cannot be deleted from it. So before anything is uploaded t
 - One request is worked at a time, and only for a page of uahamaward.com itself.
 - `--lotw-test` starts either build in a test mode that does everything but the upload.
 
-**Tried so far:** only by the program's own tests, on Linux, with stand-ins for TQSL and for LoTW. Nobody has yet sent a contact to LoTW with this program or run it against a real TQSL.
+**Tried so far:** the program's own tests, with stand-ins for TQSL and for LoTW, and one run in the test mode on Windows 10 with a real TQSL 2.8.7, which signed made-up contacts and sent nothing. Nobody has yet sent a contact to LoTW with this program or compared a log with LoTW by it.
 
 ## Build from source
 
