@@ -67,6 +67,9 @@ pub struct View {
     #[serde(default)]
     pub alert_log: VecDeque<String>,
     pub site: SiteStatus,
+    /// LoTW: what was found, the request in work and its question to the operator.
+    #[serde(default)]
+    pub lotw: LotwStatus,
     /// The program's clock against the computer's.
     #[serde(default)]
     pub clock: ClockStatus,
@@ -111,6 +114,7 @@ impl Default for View {
             ignored: Vec::new(),
             alert_log: VecDeque::new(),
             site: SiteStatus::default(),
+            lotw: LotwStatus::default(),
             clock: ClockStatus::default(),
             qrz: None,
             highlights: Vec::new(),
@@ -206,6 +210,7 @@ impl View {
             EngineEvent::Countries(c) => self.countries = c.clone(),
             EngineEvent::Ignored(calls) => self.ignored = calls.clone(),
             EngineEvent::Site(s) => self.site = s.clone(),
+            EngineEvent::Lotw(l) => self.lotw = l.clone(),
             EngineEvent::Clock(c) => self.clock = c.clone(),
             EngineEvent::Qrz(a) => self.qrz = Some(a.clone()),
             EngineEvent::HeardBy(h) => self.heard_by = h.clone(),

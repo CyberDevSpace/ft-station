@@ -31,6 +31,7 @@ mod engine;
 pub mod hamlib;
 pub mod hamlib_update;
 pub mod heard_by;
+mod lotw;
 mod omnirig;
 pub mod palette;
 pub mod playback;
@@ -51,6 +52,7 @@ pub use engine::{CommandSender, Engine, EngineEvents, Options};
 /// The decode highlighting: the kinds of decode, the defaults the "Colors" tab resets to.
 pub use fts_core::flags;
 pub use fts_core::highlight;
+pub use lotw::LotwOptions;
 pub use settings::Settings;
 pub use view::View;
 

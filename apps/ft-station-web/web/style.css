@@ -524,6 +524,32 @@ p.countries-wide { margin: 0; white-space: normal; }
 .countries-head span { color: var(--dim); font-size: 12px; }
 .countries-head span:not(:last-child), .countries input { justify-self: center; }
 .countries li:hover { background: var(--panel2); }
+/* ---- LoTW: its tab of the settings, and the question before an upload ---- */
+.lotw-wide { grid-column: 1 / -1; margin: 0; white-space: normal; }
+#lotw-tqsl.warning, #lotw-check-said.warning, #lotw-last.warning { color: var(--warning); }
+#lotw-check-said.error, #lotw-last.error { color: var(--error); }
+#lotw-check-said.ok { color: var(--rx); }
+#lotw-last { white-space: pre-wrap; }
+#lotw-tqsl-path { flex: 1; max-width: 32em; min-width: 0; }
+#lotw-run, #set-lotw .buttons { align-items: center; }
+.lotw-stations { list-style: none; padding: 0; display: grid; gap: 6px; }
+.lotw-stations label { display: flex; align-items: center; gap: 6px; }
+.lotw-stations .call { font-family: var(--mono); font-weight: bold; }
+.lotw-stations .hint { margin: 0; }
+.lotw-station { display: grid; gap: 4px; padding-left: 22px; }
+.lotw-station select { max-width: 24em; }
+dialog#lotw-dialog { width: min(560px, 95vw); }
+#lotw-dialog p, #lotw-dialog ul { margin: 6px 0; }
+#lotw-dialog ul { padding-left: 18px; }
+.lotw-facts { display: grid; grid-template-columns: max-content auto; gap: 3px 14px; margin: 0 0 8px; }
+.lotw-facts dt { color: var(--dim); }
+.lotw-facts dd { margin: 0; }
+.lotw-facts .call { font-family: var(--mono); font-weight: bold; }
+.lotw-facts .count { font-size: 18px; font-weight: bold; }
+#lotw-ask-compared.ok { color: var(--rx); }
+#lotw-ask-compared.warning, .lotw-near { color: var(--warning); }
+#lotw-ask-compared.error { color: var(--error); }
+#lotw-ask-quiet-row { display: flex; align-items: center; gap: 6px; }
 .picker { position: fixed; width: 1px; height: 1px; padding: 0; border: 0; opacity: 0; pointer-events: none; }
 
 @media (max-width: 800px) {

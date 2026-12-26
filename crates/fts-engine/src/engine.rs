@@ -36,6 +36,7 @@ use crate::decoder::{self, Decoder, Job};
 use crate::hamlib::{self, Hamlib};
 use crate::hamlib_update;
 use crate::heard_by;
+use crate::lotw::LotwOptions;
 use crate::pskreporter;
 use crate::qrz::Qrz;
 use crate::rig::RigThread;
@@ -91,6 +92,9 @@ pub struct Options {
     /// Whether the audio alerts are played on the computer's default output: by the programs,
     /// not by tests.
     pub speaker: bool,
+    /// What the program's surroundings decide about LoTW ([`LotwOptions::of_this_computer`] for
+    /// the programs). The default offers LoTW to no page.
+    pub lotw: LotwOptions,
 }
 
 /// The engine, running on its own thread until dropped.
@@ -107,6 +111,11 @@ impl CommandSender {
     /// `false` when the engine has ended.
     pub fn send(&self, command: EngineCommand) -> bool {
         self.0.send(Input::Command(command)).is_ok()
+    }
+
+    /// As [`Engine::interfaces`]. `false` when the engine has ended.
+    pub fn interfaces(&self, pages: usize) -> bool {
+        self.0.send(Input::Interfaces(pages)).is_ok()
     }
 }
 
@@ -183,11 +192,13 @@ impl Engine {
         let inputs = in_tx.clone();
         let fallbacks = options.cty_fallbacks;
         let speaker = options.speaker;
+        let lotw = options.lotw;
         let thread = std::thread::Builder::new()
             .name("engine".into())
             .spawn(move || {
                 let mut state = State::new(dir, inputs, events, fallbacks);
                 state.speaker = speaker;
+                state.lotw_options(lotw);
                 state.run(in_rx);
             })?;
         Ok((
@@ -204,6 +215,17 @@ impl Engine {
 
     pub fn send(&self, command: EngineCommand) {
         let _ = self.inputs.send(Input::Command(command));
+    }
+
+    /// How many pages of the program's own interface are connected now: what a program
+    /// without a window tells the engine whenever the number changes. LoTW is offered to the
+    /// site's pages only while there is an interface to show the operator the question a
+    /// request asks: a window (`Options::lotw.window`), or one page at least.
+    ///
+    /// It is the application that says so, and not a command: a page's commands are passed to
+    /// the engine as they come, and a page that closes cannot say that it did.
+    pub fn interfaces(&self, pages: usize) {
+        let _ = self.inputs.send(Input::Interfaces(pages));
     }
 
     pub fn sender(&self) -> CommandSender {
@@ -256,6 +278,12 @@ enum Input {
     Clock(u64, Result<sntp::Measured, String>),
     /// How "Update Hamlib" went.
     HamlibUpdated(Result<(), String>),
+    /// The pages of the program's own interface connected, as the application counts them.
+    Interfaces(usize),
+    /// What a page asked of LoTW.
+    LotwAsked(site::Asked),
+    /// What a thread of LoTW found or did.
+    Lotw(crate::lotw::Told),
 }
 
 struct Events {
@@ -536,6 +564,8 @@ struct State {
     next_heartbeat: f64,
     psk: Option<Psk>,
     site: Option<SiteServer>,
+    /// LoTW: the request in work, and what the interfaces and the pages are told.
+    lotw: lotw::Lotw,
     site_status: SiteStatus,
     /// The QSOs logged while no page of the site was connected, the first logged first.
     site_unsent: Vec<Unsent>,
@@ -869,6 +899,7 @@ impl State {
             next_heartbeat: 0.0,
             psk: None,
             site: None,
+            lotw: lotw::Lotw::new(LotwOptions::default()),
             site_status: SiteStatus::default(),
             site_unsent,
             qrz,
@@ -941,6 +972,7 @@ impl State {
         self.start_rig();
         self.start_udp();
         self.start_site();
+        self.lotw_start();
         self.qso_status();
     }
 
@@ -953,6 +985,7 @@ impl State {
         }
         self.udp = None;
         self.rig = None;
+        self.lotw_shutdown();
         self.site = None;
         self.psk = None;
         self.clock = None;
@@ -1232,6 +1265,9 @@ impl State {
             Input::AlertFailed(why) => self.alert_failed(&why),
             Input::Clock(id, found) if id == self.clock_id => self.clock_found(found),
             Input::Clock(..) => {}
+            Input::Interfaces(pages) => self.lotw_interfaces(pages),
+            Input::LotwAsked(asked) => self.lotw_asked(asked),
+            Input::Lotw(told) => self.lotw_told(told),
             Input::HamlibUpdated(done) => {
                 self.hamlib_downloading = false;
                 self.hamlib_update_error = done.err();
@@ -1495,6 +1531,11 @@ impl State {
             }
             // Not as the operator's other words: it starts no transmission late in the period.
             EngineCommand::Activity => self.qso_event(Event::Operator(Command::Activity)),
+            EngineCommand::LotwPassword(password) => self.lotw_password(password),
+            EngineCommand::LotwFindTqsl => self.lotw_find_tqsl(),
+            EngineCommand::LotwCheckLogin => self.lotw_check_login(),
+            EngineCommand::LotwAnswer(reply) => self.lotw_answer(reply),
+            EngineCommand::LotwStop => self.lotw_stop(),
             EngineCommand::Shutdown => {}
             EngineCommand::Notice(n) => self.notice(n.level, n.text),
         }
@@ -1511,6 +1552,7 @@ impl State {
     fn apply_settings(&mut self, mut new: Settings) {
         hound_rules(&mut new, self.settings.hound);
         new.filter.tidy();
+        new.lotw.tidy();
         // "Treat 73's as CQ" turned on holds the Tx frequency: calling who has just signed off,
         // not on the frequency of the QSO that ends.
         if new.treat_73 && !self.settings.treat_73 {
@@ -1661,6 +1703,9 @@ impl State {
         }
         if old.site != s.site {
             self.start_site();
+        }
+        if old.lotw != s.lotw {
+            self.lotw_settings(&old.lotw);
         }
         if old.clock != s.clock {
             self.start_clock();
@@ -4615,10 +4660,15 @@ impl State {
         };
         if self.settings.site.enabled {
             let tx = self.inputs.clone();
+            let asked = self.inputs.clone();
             match SiteServer::start(self.settings.site.port, move |n| {
                 let _ = tx.send(Input::Site(n));
             }) {
                 Ok(server) => {
+                    server.serve_lotw(self.lotw.origins(), move |heard| {
+                        let _ = asked.send(Input::LotwAsked(heard));
+                    });
+                    server.offer(self.lotw_offer());
                     self.site_status.port = Some(server.port());
                     self.site = Some(server);
                 }
@@ -4702,6 +4752,8 @@ fn psk_thread(receiver: pskreporter::Receiver, rx: mpsc::Receiver<PskMessage>) {
         }
     }
 }
+
+mod lotw;
 
 #[cfg(test)]
 mod tests {

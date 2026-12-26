@@ -767,3 +767,142 @@ fn a_transceiver_through_the_hamlib_library() {
     until(&events, |e| *e == EngineEvent::Stopped);
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+type SitePage = tungstenite::WebSocket<tungstenite::stream::MaybeTlsStream<std::net::TcpStream>>;
+
+/// The next frame a page of the site is sent, without the time it was sent at.
+fn frame(page: &mut SitePage) -> serde_json::Value {
+    loop {
+        let message = page.read().expect("a frame");
+        if message.is_text() {
+            let mut frame: serde_json::Value =
+                serde_json::from_str(message.to_text().unwrap()).unwrap();
+            let stamp = frame.as_object_mut().unwrap().remove("timestamp");
+            assert!(stamp.is_some_and(|stamp| stamp.is_string()), "{frame}");
+            return frame;
+        }
+    }
+}
+
+/// LoTW as an application drives it. A program without a window tells the engine how many pages
+/// of its own are connected: a page of the site is offered LoTW from the first of them to the
+/// last, and a request that comes when there is none is refused before anything is done with
+/// it. These settings choose no callsign for LoTW, so a request the engine does take up ends at
+/// once: the interfaces are shown how, and the page is answered.
+#[test]
+fn lotw_is_offered_while_the_application_says_an_interface_is_there() {
+    use fts_engine::api::lotw::run::Ending;
+    use tungstenite::client::IntoClientRequest;
+
+    let dir = temp_dir("lotw");
+    let mut s = Settings::default();
+    s.udp.enabled = false;
+    s.site.enabled = true;
+    s.site.port = 0;
+    settings::save(&dir, &s, "").unwrap();
+    let (engine, events) = Engine::start(Options {
+        config_dir: Some(dir.clone()),
+        ..Options::default()
+    })
+    .unwrap();
+    let port = until(
+        &events,
+        |e| matches!(e, EngineEvent::Site(site) if site.port.is_some()),
+    )
+    .into_iter()
+    .find_map(|e| match e {
+        EngineEvent::Site(site) => site.port,
+        _ => None,
+    })
+    .unwrap();
+
+    let mut request = format!("ws://127.0.0.1:{port}/ws")
+        .into_client_request()
+        .unwrap();
+    let origin = "https://uahamaward.com".parse().unwrap();
+    request.headers_mut().append("Origin", origin);
+    let (mut page, _) = tungstenite::connect(request).unwrap();
+    if let tungstenite::stream::MaybeTlsStream::Plain(stream) = page.get_ref() {
+        stream
+            .set_read_timeout(Some(Duration::from_secs(60)))
+            .unwrap();
+    }
+    let hello = frame(&mut page);
+    assert_eq!(hello["type"], "hello");
+    assert_eq!(hello["info"].get("lotw"), None, "no interface: no offer");
+
+    let sync = |id: &str| {
+        let adif = "<CALL:6>DL1ABC<QSO_DATE:8>20261220<TIME_ON:6>101500<BAND:3>20m<MODE:2>CW\
+                    <STATION_CALLSIGN:6>UR3PKI<EOR>";
+        let frame = serde_json::json!({
+            "type": "lotw_sync",
+            "id": id,
+            "station": "UR3PKI",
+            "header": "<ADIF_VER:5>3.1.7<EOH>",
+            "upload": [{"id": "q0", "adif": adif}],
+            "check": [],
+        });
+        tungstenite::Message::text(frame.to_string())
+    };
+    // The answer to a request, past what the page is told of its progress.
+    let answer = |page: &mut SitePage, id: &str| loop {
+        let frame = frame(page);
+        assert_eq!(frame["id"], id, "{frame}");
+        if frame["type"] == "lotw_result" {
+            return frame;
+        }
+        assert_eq!(frame["type"], "lotw_progress", "{frame}");
+    };
+    page.send(sync("r1")).unwrap();
+    assert_eq!(answer(&mut page, "r1")["status"], "failed");
+
+    engine.interfaces(1);
+    assert_eq!(
+        frame(&mut page),
+        serde_json::json!({
+            "type": "lotw_status",
+            "lotw": {"tqsl": null, "stations": [], "login": false},
+        })
+    );
+    page.send(sync("r2")).unwrap();
+    assert_eq!(answer(&mut page, "r2")["status"], "failed");
+    let shown = until(
+        &events,
+        |e| matches!(e, EngineEvent::Lotw(lotw) if lotw.run.is_none() && lotw.last.is_some()),
+    );
+    let lasts: Vec<(String, Ending)> = shown
+        .iter()
+        .filter_map(|e| match e {
+            EngineEvent::Lotw(lotw) => lotw.last.clone(),
+            _ => None,
+        })
+        .map(|last| (last.request, last.ending))
+        .collect();
+    // The request that was refused was never in work; the one taken up was read, and is for a
+    // callsign the settings do not have.
+    assert_eq!(lasts, [("r2".to_string(), Ending::NotChosen)]);
+    assert!(
+        shown.iter().any(|e| matches!(
+            e,
+            EngineEvent::Lotw(lotw) if lotw.run.as_ref().is_some_and(|run| run.request == "r2")
+        )),
+        "the request in work was shown"
+    );
+
+    // The last page of the program's own has gone: as any thread of the application says it.
+    assert!(engine.sender().interfaces(0));
+    assert_eq!(
+        frame(&mut page),
+        serde_json::json!({"type": "lotw_status", "lotw": null})
+    );
+    page.send(sync("r3")).unwrap();
+    assert_eq!(answer(&mut page, "r3")["status"], "failed");
+
+    engine.send(EngineCommand::Shutdown);
+    let rest = until(&events, |e| *e == EngineEvent::Stopped);
+    assert!(
+        rest.iter().all(|e| !matches!(e, EngineEvent::Lotw(_))),
+        "a refused request changes nothing the interfaces show"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}

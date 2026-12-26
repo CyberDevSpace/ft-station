@@ -20,23 +20,27 @@ use eframe::egui;
 use ft_station_desktop::{Lang, Station, Words};
 use ft_station_web::{Access, DEFAULT_PORT, Hub, serve_to_network_by_setting};
 use fts_engine::api::{Level, Notice};
-use fts_engine::{Engine, EngineCommand, EngineEvent, EngineEvents, Options};
+use fts_engine::{Engine, EngineCommand, EngineEvent, EngineEvents, LotwOptions, Options};
 
 const USAGE: &str = "\
-usage: ft-station-desktop [--config DIR] [--no-monitor]
+usage: ft-station-desktop [--config DIR] [--no-monitor] [--lotw-test]
 
   --config DIR   settings, log and cty.dat in DIR instead of the system's configuration folder
-  --no-monitor   do not listen to the sound card at start";
+  --no-monitor   do not listen to the sound card at start
+  --lotw-test    LoTW: do everything but the upload, nothing is sent";
 
 struct Args {
     config_dir: Option<PathBuf>,
     monitor: bool,
+    /// LoTW's test mode: a request is walked to its upload and stops there.
+    lotw_test: bool,
 }
 
 fn parse(mut args: impl Iterator<Item = String>) -> Result<Args, String> {
     let mut a = Args {
         config_dir: None,
         monitor: true,
+        lotw_test: false,
     };
     while let Some(arg) = args.next() {
         match arg.as_str() {
@@ -45,6 +49,7 @@ fn parse(mut args: impl Iterator<Item = String>) -> Result<Args, String> {
                 a.config_dir = Some(PathBuf::from(dir));
             }
             "--no-monitor" => a.monitor = false,
+            "--lotw-test" => a.lotw_test = true,
             "-h" | "--help" => return Err(String::new()),
             other => return Err(format!("unknown argument {other}")),
         }
@@ -67,6 +72,13 @@ fn main() -> ExitCode {
         config_dir: args.config_dir,
         cty_fallbacks: fts_engine::settings::cty_files(),
         speaker: true,
+        // The window can always show the question before an upload, so LoTW is offered to the
+        // site's page whether or not the web page is served beside it.
+        lotw: LotwOptions {
+            test_only: args.lotw_test,
+            window: true,
+            ..LotwOptions::of_this_computer()
+        },
     }) {
         Ok(started) => started,
         Err(e) => {
@@ -305,7 +317,8 @@ mod tests {
     fn the_arguments_are_the_web_builds_own() {
         let args = |list: &[&str]| parse(list.iter().map(|s| s.to_string()));
         let a = args(&[]).unwrap();
-        assert!(a.monitor && a.config_dir.is_none());
+        assert!(a.monitor && a.config_dir.is_none() && !a.lotw_test);
+        assert!(args(&["--lotw-test"]).unwrap().lotw_test);
         let a = args(&["--config", "/tmp/fts", "--no-monitor"]).unwrap();
         assert_eq!(a.config_dir, Some(PathBuf::from("/tmp/fts")));
         assert!(!a.monitor);

@@ -15,9 +15,13 @@ use std::time::Duration;
 use ft_station_web::{
     Access, Hub, Reach, lan_address, router, serve_by_setting, serve_to_network_by_setting,
 };
+use fts_engine::api::lotw::page::Stage;
+use fts_engine::api::lotw::run::{Answer, Compared, Near, QUIET_BATCH, Question, Reply, Seen};
+use fts_engine::api::lotw::tqsl::{Choice, Install, Location};
 use fts_engine::api::{
-    CatPort, Country, DecodeEvent, FreeBy, FreeCause, FreeChoice, Grid, HamlibUpdate, Level, Marks,
-    Mode, QsoEntry, RigModel, Rigs, SpectrumRow, Tx, Wave,
+    CatPort, Country, DecodeEvent, FreeBy, FreeCause, FreeChoice, Grid, HamlibUpdate, Kept, Level,
+    LoginCheck, LotwRun, LotwStatus, Marks, Mode, Notice, Password, QsoEntry, RigModel, Rigs,
+    SpectrumRow, Tx, UtcTime, Wave,
 };
 use fts_engine::highlight::Highlighting;
 use fts_engine::settings::{
@@ -890,6 +894,398 @@ async fn recordings_played_by_the_engine_reach_every_page() {
     assert_eq!(kept.len(), decodes.len());
     assert_eq!(kept.last(), decodes.last());
     assert_eq!(view["view"]["listening"], "off");
+
+    drop(engine);
+    pump.join().unwrap();
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// The engine is told how many pages are connected by the server's own count of them: one more
+/// with each page that is let in, one less with each that goes, and nothing for a connection
+/// that was refused or for anything a page says.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_pages_connected_are_counted_by_the_server_itself() {
+    let (tx, counts) = std::sync::mpsc::channel();
+    let (commands_tx, commands) = std::sync::mpsc::channel();
+    let hub = Hub::counting(
+        move |c| {
+            let _ = commands_tx.send(c);
+        },
+        move |pages| {
+            let _ = tx.send(pages);
+        },
+    );
+    let addr = serve(hub.clone(), Access::default()).await;
+    let counted = || {
+        counts
+            .recv_timeout(Duration::from_secs(60))
+            .expect("a count")
+    };
+    assert_eq!(hub.pages(), 0);
+
+    // A page of another site is refused before it is a page of the program's.
+    let mut foreign = format!("ws://{addr}/ws").into_client_request().unwrap();
+    foreign
+        .headers_mut()
+        .insert("Origin", HeaderValue::from_static("https://uahamaward.com"));
+    assert!(connect_async(foreign).await.is_err());
+
+    let mut first = open(addr).await;
+    assert!(next_json(&mut first).await.get("view").is_some());
+    assert_eq!(counted(), 1);
+    let mut second = open(addr).await;
+    assert!(next_json(&mut second).await.get("view").is_some());
+    assert_eq!(counted(), 2);
+
+    // A page cannot say how many there are: what it sends is a command or nothing.
+    for said in [json!({"interfaces": 0}), json!("interfaces"), json!(0)] {
+        second.send(Message::text(said.to_string())).await.unwrap();
+        assert_eq!(next_json(&mut second).await["notice"]["level"], "error");
+    }
+    assert!(commands.try_recv().is_err());
+    assert_eq!(hub.pages(), 2);
+
+    drop(first);
+    assert_eq!(counted(), 1);
+    second.close(None).await.unwrap();
+    assert_eq!(counted(), 0);
+    assert!(
+        counts.try_recv().is_err(),
+        "the refused one was never counted"
+    );
+    assert_eq!(hub.pages(), 0);
+
+    // A page that is closed because the network was closed to it goes from the count too.
+    let lan = serve_as_from(hub.clone(), "192.168.2.40:50000").await;
+    hub.set_reach(Reach::LocalNetwork);
+    let mut far = open(lan).await;
+    assert!(next_json(&mut far).await.get("view").is_some());
+    assert_eq!(counted(), 1);
+    hub.set_reach(Reach::Machine);
+    assert_eq!(counted(), 0);
+}
+
+/// A page that takes nothing of what it is sent, as one whose device has left the network, is
+/// given up after a while: it is not an interface the operator can be asked on.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_page_that_reads_nothing_leaves_the_count() {
+    let (tx, counts) = std::sync::mpsc::channel();
+    let hub = Hub::counting(
+        |_| {},
+        move |pages| {
+            let _ = tx.send(pages);
+        },
+    );
+    let addr = serve(hub.clone(), Access::default()).await;
+    let silent = open(addr).await;
+    let counted = || counts.recv_timeout(Duration::from_secs(60)).ok();
+    assert_eq!(counted(), Some(1));
+    // More than the sockets between the two hold.
+    let long = EngineEvent::Notice(Notice {
+        level: Level::Info,
+        text: "x".repeat(1 << 20),
+    });
+    for _ in 0..32 {
+        hub.publish(&long);
+    }
+    assert_eq!(counted(), Some(0));
+    drop(silent);
+}
+
+/// A question the engine holds, with everything a question can show.
+fn question() -> Question {
+    let at = UtcTime::from_unix;
+    Question {
+        request: "r1".into(),
+        station: "UR3PKI".into(),
+        location: "Home".into(),
+        count: 12,
+        first: at(1_797_761_700),
+        last: at(1_797_934_500),
+        modes: vec![("FT8".into(), 9), ("CW".into(), 3)],
+        in_lotw: 4,
+        other_time: 1,
+        signed_before: 2,
+        refused: 1,
+        near: 7,
+        near_shown: vec![Near {
+            call: "DL1ABC".into(),
+            logged: Seen {
+                band: "20m".into(),
+                mode: "FT8".into(),
+                at: at(1_797_761_700),
+            },
+            held: Seen {
+                band: "20m".into(),
+                mode: "FT4".into(),
+                at: at(1_797_765_300),
+            },
+        }],
+        compared: Compared::Yes,
+        test_only: false,
+    }
+}
+
+/// LoTW as the engine shows it while it asks.
+fn asking() -> LotwStatus {
+    LotwStatus {
+        test_only: false,
+        tqsl_path: Some("/usr/bin/tqsl".into()),
+        tqsl: Install {
+            version: Some("2.8.7".into()),
+            locations: vec![Location {
+                name: "Home".into(),
+                call: "UR3PKI".into(),
+                choice: Choice::Named,
+            }],
+        },
+        password: Some(Kept::System),
+        login_check: Some(LoginCheck::Accepted),
+        run: Some(LotwRun {
+            request: "r1".into(),
+            station: Some("UR3PKI".into()),
+            stage: Some(Stage::Confirm),
+            done: 0,
+            total: 12,
+        }),
+        question: Some(question()),
+        last: None,
+        ..LotwStatus::default()
+    }
+}
+
+/// The question before an upload is the engine's, so every page has it: one that is open when
+/// it is asked, and one that opens afterwards. Either answers it, with the question's own id,
+/// and when it is answered it is gone from both. What the LoTW tab asks goes to the engine too.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_page_is_asked_the_question_the_engine_holds_and_its_answer_reaches_the_engine() {
+    let (tx, commands) = std::sync::mpsc::channel();
+    let hub = Hub::new(move |c| {
+        let _ = tx.send(c);
+    });
+    hub.publish(&EngineEvent::Started {
+        version: "0.1.0".into(),
+        settings: Settings::default(),
+        config_dir: "/config".into(),
+    });
+    let addr = serve(hub.clone(), Access::default()).await;
+    let mut early = open(addr).await;
+    assert_eq!(
+        next_json(&mut early).await["view"]["lotw"]["question"],
+        json!(null)
+    );
+
+    hub.publish(&EngineEvent::Lotw(asking()));
+    let asked = next_json(&mut early).await;
+    let mut late = open(addr).await;
+    let view = next_json(&mut late).await;
+    assert_eq!(view["view"]["lotw"], asked["lotw"], "the same to both");
+    // What the page reads of it, as it reads it.
+    let lotw = &asked["lotw"];
+    assert_eq!(lotw["tqsl"]["version"], "2.8.7");
+    assert_eq!(lotw["tqsl"]["usable"], true);
+    assert_eq!(
+        lotw["tqsl"]["locations"],
+        json!([{"name": "Home", "call": "UR3PKI", "choice": "named"}])
+    );
+    assert_eq!(lotw["password"], "system");
+    assert_eq!(lotw["login_check"], "accepted");
+    // The engine's own numbers, which the page's sentences name.
+    assert_eq!(lotw["limits"]["quiet_batch"], QUIET_BATCH);
+    assert_eq!(
+        lotw["run"],
+        json!({"request": "r1", "station": "UR3PKI", "stage": "confirm", "done": 0, "total": 12})
+    );
+    assert_eq!(
+        lotw["question"],
+        json!({
+            "request": "r1", "station": "UR3PKI", "location": "Home", "count": 12,
+            "first": 1_797_761_700, "last": 1_797_934_500,
+            "modes": [["FT8", 9], ["CW", 3]],
+            "in_lotw": 4, "other_time": 1, "signed_before": 2, "refused": 1,
+            "near": 7,
+            "near_shown": [{
+                "call": "DL1ABC",
+                "logged": {"band": "20m", "mode": "FT8", "at": 1_797_761_700},
+                "held": {"band": "20m", "mode": "FT4", "at": 1_797_765_300},
+            }],
+            "compared": "yes", "test_only": false,
+        })
+    );
+
+    let answer = |answer: Value| json!({"lotw_answer": {"request": "r1", "answer": answer}});
+    let sent = [
+        (answer(json!("cancel")), Answer::Cancel),
+        (
+            answer(json!({"send": {"quiet": true}})),
+            Answer::Send { quiet: true },
+        ),
+    ];
+    for (page, (said, answer)) in [&mut late, &mut early].into_iter().zip(sent) {
+        page.send(Message::text(said.to_string())).await.unwrap();
+        let got = commands.recv_timeout(Duration::from_secs(60)).unwrap();
+        let request = "r1".to_string();
+        assert_eq!(got, EngineCommand::LotwAnswer(Reply { request, answer }));
+    }
+    for (said, command) in [
+        (json!("lotw_stop"), EngineCommand::LotwStop),
+        (json!("lotw_find_tqsl"), EngineCommand::LotwFindTqsl),
+        (json!("lotw_check_login"), EngineCommand::LotwCheckLogin),
+        (
+            json!({"lotw_password": "s3cret"}),
+            EngineCommand::LotwPassword(Password::new("s3cret")),
+        ),
+    ] {
+        early.send(Message::text(said.to_string())).await.unwrap();
+        let got = commands.recv_timeout(Duration::from_secs(60)).unwrap();
+        assert_eq!(got, command);
+    }
+
+    // Answered: the engine holds no question, and no page does.
+    hub.publish(&EngineEvent::Lotw(LotwStatus {
+        question: None,
+        ..asking()
+    }));
+    for page in [&mut early, &mut late] {
+        assert_eq!(next_json(page).await["lotw"]["question"], json!(null));
+    }
+    let mut later = open(addr).await;
+    let view = next_json(&mut later).await;
+    assert_eq!(view["view"]["lotw"]["question"], json!(null));
+}
+
+/// The web build over the real engine and the site's own WebSocket: a page of the site is
+/// offered LoTW from the first page of the program's that connects to the last that goes, since
+/// a page is where this build asks the operator before an upload. And the LoTW password goes
+/// one way: a page sends it, and no event and no view carries it back.
+#[tokio::test(flavor = "multi_thread")]
+async fn lotw_is_offered_to_the_site_while_a_page_of_the_program_is_connected() {
+    let dir = std::env::temp_dir().join(format!("ft-station-web-lotw-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let mut settings = Settings::default();
+    settings.udp.enabled = false;
+    settings.site.enabled = true;
+    settings.site.port = 0;
+    fts_engine::settings::save(&dir, &settings, "").unwrap();
+    // The default of the LoTW options reaches for nothing of this computer: no TQSL, no
+    // password store, LoTW's address never asked.
+    let (engine, events) = Engine::start(Options {
+        config_dir: Some(dir.clone()),
+        ..Options::default()
+    })
+    .unwrap();
+    let hub = Hub::counting(
+        {
+            let sender = engine.sender();
+            move |c| {
+                sender.send(c);
+            }
+        },
+        {
+            let sender = engine.sender();
+            move |pages| {
+                sender.interfaces(pages);
+            }
+        },
+    );
+    let (port_tx, port) = std::sync::mpsc::channel();
+    let pump = std::thread::spawn({
+        let hub = hub.clone();
+        move || {
+            while let Some(e) = events.recv() {
+                let stopped = e == EngineEvent::Stopped;
+                if let EngineEvent::Site(site) = &e
+                    && let Some(port) = site.port
+                {
+                    let _ = port_tx.send(port);
+                }
+                hub.publish(&e);
+                if stopped {
+                    break;
+                }
+            }
+        }
+    });
+    let addr = serve(hub, Access::default()).await;
+    let port = port.recv_timeout(Duration::from_secs(120)).unwrap();
+
+    // The site's page, as a browser opens it from the site.
+    let mut request = format!("ws://127.0.0.1:{port}/ws")
+        .into_client_request()
+        .unwrap();
+    request
+        .headers_mut()
+        .insert("Origin", HeaderValue::from_static("https://uahamaward.com"));
+    let (mut site, _) = connect_async(request).await.unwrap();
+    let hello = next_json(&mut site).await;
+    assert_eq!(hello["type"], "hello");
+    assert_eq!(hello["info"].get("lotw"), None, "no page: no offer");
+
+    let offered = json!({"tqsl": null, "stations": [], "login": false});
+    let mut page = open(addr).await;
+    let view = next_json(&mut page).await;
+    assert_eq!(view["view"]["lotw"]["question"], json!(null));
+    let status = next_json(&mut site).await;
+    assert_eq!(
+        (&status["type"], &status["lotw"]),
+        (&json!("lotw_status"), &offered)
+    );
+
+    // The password, after its login: it is kept, and the pages are told only where.
+    let mut settings = settings.clone();
+    settings.lotw.login = "ur3pki".into();
+    let secret = "s3cret-пароль";
+    for said in [
+        json!({"settings": settings}),
+        json!({"lotw_password": secret}),
+    ] {
+        page.send(Message::text(said.to_string())).await.unwrap();
+    }
+    let mut frames = vec![view.to_string()];
+    loop {
+        let frame = next_json(&mut page).await;
+        let kept = frame["lotw"]["password"] == "memory";
+        frames.push(frame.to_string());
+        if kept {
+            break;
+        }
+    }
+    // The site's page is told a login is there, and no more than that.
+    loop {
+        let status = next_json(&mut site).await;
+        assert_eq!(status["type"], "lotw_status", "{status}");
+        frames.push(status.to_string());
+        if status["lotw"]["login"] == true {
+            break;
+        }
+    }
+    let mut second = open(addr).await;
+    let view = next_json(&mut second).await;
+    assert_eq!(view["view"]["lotw"]["password"], "memory");
+    assert_eq!(view["view"]["settings"]["lotw"]["login"], "ur3pki");
+    frames.push(view.to_string());
+    for frame in &frames {
+        assert!(
+            !frame.contains("s3cret") && !frame.contains("пароль"),
+            "{frame}"
+        );
+    }
+
+    // One page of two goes: the offer stands. The last goes: it is withdrawn.
+    drop(page);
+    second.close(None).await.unwrap();
+    let status = next_json(&mut site).await;
+    assert_eq!(status, {
+        let mut withdrawn = json!({"type": "lotw_status", "lotw": null});
+        withdrawn["timestamp"] = status["timestamp"].clone();
+        withdrawn
+    });
+    let mut again = open(addr).await;
+    assert!(next_json(&mut again).await.get("view").is_some());
+    let status = next_json(&mut site).await;
+    assert_eq!(status["type"], "lotw_status");
+    assert_eq!(status["lotw"]["login"], true, "{status}");
 
     drop(engine);
     pump.join().unwrap();

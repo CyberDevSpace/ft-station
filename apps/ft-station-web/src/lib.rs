@@ -17,6 +17,7 @@
 use std::io;
 use std::net::{IpAddr, Ipv4Addr, SocketAddr, UdpSocket};
 use std::sync::{Arc, LazyLock, Mutex};
+use std::time::Duration;
 
 use axum::Router;
 use axum::body::Bytes;
@@ -44,6 +45,10 @@ pub const STAMP_FRAME: u8 = 0x03;
 const SPECTRUM_BUFFER: usize = 32;
 /// Events a page may fall behind by before it is given the whole view again.
 const EVENTS_BUFFER: usize = 1024;
+/// How long a page may take nothing of what it is sent before it is given up. One whose device
+/// has left the network without a word would otherwise hold its session until TCP gives up, and
+/// count as an interface the operator can be asked on; one that is still there connects again.
+const PATIENCE: Duration = Duration::from_secs(10);
 
 const INDEX_HTML: &str = include_str!("../web/index.html");
 const APP_JS: &str = include_str!("../web/app.js");
@@ -134,18 +139,62 @@ pub struct Hub {
     spectrum: broadcast::Sender<Bytes>,
     commands: Box<dyn Fn(EngineCommand) + Send + Sync>,
     reach: watch::Sender<Reach>,
+    /// The pages connected now, and who is told when their number changes. Told under the
+    /// lock, so that the numbers arrive in the order they were counted.
+    pages: Mutex<usize>,
+    counted: Box<dyn Fn(usize) + Send + Sync>,
+}
+
+/// A page that is connected, for as long as this is held: counted in [`Hub::pages`].
+struct Connected(Arc<Hub>);
+
+impl Drop for Connected {
+    fn drop(&mut self) {
+        self.0.count(|pages| pages.saturating_sub(1));
+    }
 }
 
 impl Hub {
     /// `commands` takes what the pages ask of the engine.
     pub fn new(commands: impl Fn(EngineCommand) + Send + Sync + 'static) -> Arc<Hub> {
+        Hub::counting(commands, |_| {})
+    }
+
+    /// As [`Hub::new`], for a program whose pages are its only interface: `counted` is told how
+    /// many of them are connected whenever that changes, which is what the engine asks of such
+    /// a program ([`fts_engine::Engine::interfaces`]). The number is the server's own count of
+    /// its connections: nothing a page sends changes it.
+    pub fn counting(
+        commands: impl Fn(EngineCommand) + Send + Sync + 'static,
+        counted: impl Fn(usize) + Send + Sync + 'static,
+    ) -> Arc<Hub> {
         Arc::new(Hub {
             view: Mutex::new(View::default()),
             events: broadcast::channel(EVENTS_BUFFER).0,
             spectrum: broadcast::channel(SPECTRUM_BUFFER).0,
             commands: Box::new(commands),
             reach: watch::Sender::new(Reach::Machine),
+            pages: Mutex::new(0),
+            counted: Box::new(counted),
         })
+    }
+
+    /// The pages connected now.
+    pub fn pages(&self) -> usize {
+        *self.pages.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// One page more or one less.
+    fn count(&self, change: impl FnOnce(usize) -> usize) {
+        let mut pages = self.pages.lock().unwrap_or_else(|e| e.into_inner());
+        *pages = change(*pages);
+        (self.counted)(*pages);
+    }
+
+    /// A page has connected: it is counted until what is returned is dropped.
+    fn connected(self: &Arc<Hub>) -> Connected {
+        self.count(|pages| pages.saturating_add(1));
+        Connected(self.clone())
     }
 
     /// From where the page may be opened from here on: this machine, until told otherwise. A
@@ -540,6 +589,12 @@ async fn websocket(
     ws.on_upgrade(move |socket| session(socket, app.hub, peer.ip()))
 }
 
+/// Send a page something: `false` when it has gone, or has taken nothing for [`PATIENCE`].
+async fn tell(socket: &mut WebSocket, message: Message) -> bool {
+    let sent = tokio::time::timeout(PATIENCE, socket.send(message)).await;
+    matches!(sent, Ok(Ok(())))
+}
+
 /// One page, open from `peer`: the view first, then every event; its commands to the engine.
 async fn session(mut socket: WebSocket, hub: Arc<Hub>, peer: IpAddr) {
     let mut spectrum = hub.spectrum.subscribe();
@@ -548,7 +603,10 @@ async fn session(mut socket: WebSocket, hub: Arc<Hub>, peer: IpAddr) {
         return;
     }
     let (view, mut events) = hub.join();
-    if socket.send(Message::Text(view)).await.is_err() {
+    // Counted from here to wherever this ends: the program has an interface while a page is
+    // connected.
+    let _connected = hub.connected();
+    if !tell(&mut socket, Message::Text(view)).await {
         return;
     }
     loop {
@@ -562,7 +620,7 @@ async fn session(mut socket: WebSocket, hub: Arc<Hub>, peer: IpAddr) {
             }
             event = events.recv() => match event {
                 Ok(text) => {
-                    if socket.send(Message::Text(text)).await.is_err() {
+                    if !tell(&mut socket, Message::Text(text)).await {
                         return;
                     }
                 }
@@ -570,7 +628,7 @@ async fn session(mut socket: WebSocket, hub: Arc<Hub>, peer: IpAddr) {
                 Err(RecvError::Lagged(_)) => {
                     let (view, fresh) = hub.join();
                     events = fresh;
-                    if socket.send(Message::Text(view)).await.is_err() {
+                    if !tell(&mut socket, Message::Text(view)).await {
                         return;
                     }
                 }
@@ -578,7 +636,7 @@ async fn session(mut socket: WebSocket, hub: Arc<Hub>, peer: IpAddr) {
             },
             row = spectrum.recv() => match row {
                 Ok(frame) => {
-                    if socket.send(Message::Binary(frame)).await.is_err() {
+                    if !tell(&mut socket, Message::Binary(frame)).await {
                         return;
                     }
                 }
@@ -592,7 +650,7 @@ async fn session(mut socket: WebSocket, hub: Arc<Hub>, peer: IpAddr) {
                             "notice": { "level": "error", "text": why }
                         });
                         let text = Utf8Bytes::from(notice.to_string());
-                        if socket.send(Message::Text(text)).await.is_err() {
+                        if !tell(&mut socket, Message::Text(text)).await {
                             return;
                         }
                     }

@@ -521,6 +521,26 @@
   </form>
 </dialog>
 
+<!-- LoTW: the question before an upload. The engine holds it, so every page that is open shows
+     it and the first answer closes it on all of them. Not a form: Enter sends nothing unless
+     the keyboard is on the button that sends. -->
+<dialog id="lotw-dialog" aria-labelledby="lotw-ask-title">
+  <h3 id="lotw-ask-title"></h3>
+  <dl class="lotw-facts" id="lotw-ask-facts"></dl>
+  <div id="lotw-ask-left-out" hidden>
+    <span class="label" data-i18n="lotw_ask_not_sent">Not uploaded:</span>
+    <ul id="lotw-ask-left-out-list"></ul>
+  </div>
+  <p id="lotw-ask-compared"></p>
+  <div id="lotw-ask-near" class="lotw-near" hidden></div>
+  <p><strong id="lotw-ask-last"></strong></p>
+  <label id="lotw-ask-quiet-row"><input type="checkbox" id="lotw-ask-quiet"> <span id="lotw-ask-quiet-said"></span></label>
+  <div class="dialog-buttons">
+    <button type="button" class="cancel" id="lotw-ask-cancel" data-i18n="cancel" autofocus>Cancel</button>
+    <button type="button" id="lotw-ask-send"></button>
+  </div>
+</dialog>
+
 <dialog id="settings-dialog">
   <form id="settings-form">
     <h3 data-i18n="settings">Settings</h3>
@@ -539,6 +559,7 @@
       <button type="button" role="tab" aria-selected="false" data-page="set-site" data-i18n="site_tab">Award Site</button>
       <button type="button" role="tab" aria-selected="false" data-page="set-language" data-i18n="language_tab">Language</button>
       <button type="button" role="tab" aria-selected="false" data-page="set-qrz" data-i18n="callbook_tab">Callbook</button>
+      <button type="button" role="tab" aria-selected="false" data-page="set-lotw">LoTW</button>
       <button type="button" role="tab" aria-selected="false" data-page="set-automation" data-i18n="automation_tab">Automation</button>
     </nav>
     <div class="settings-pages">
@@ -894,6 +915,44 @@
         <div class="loose">
           <label><span data-i18n="qrz_user">QRZ.com user:</span> <input data-path="qrz_user" name="qrz_user" size="15" spellcheck="false" autocomplete="off"></label>
           <label><span data-i18n="password">Password:</span> <input type="password" id="qrz-password" name="qrz_password" size="15" autocomplete="new-password"></label>
+        </div>
+      </div>
+      <div class="settings-page" id="set-lotw" role="tabpanel" hidden>
+        <!-- "LoTW", in the window's order: the request in work or how the last ended, TQSL as
+             the engine found it, the callsigns it may sign for, the login. The fields are saved
+             by "OK" as the other tabs' are; "Look again", "Check the login" and "Stop" act at
+             once. -->
+        <p class="hint warning lotw-wide" id="lotw-test" data-i18n="lotw_test_mode" hidden></p>
+        <div class="group" role="group" aria-labelledby="g-lotw_request">
+          <span class="legend" id="g-lotw_request">Request</span>
+          <div class="buttons" id="lotw-run" hidden><span id="lotw-run-said" aria-live="polite"></span>
+            <progress id="lotw-run-bar" value="0" max="1"></progress> <span id="lotw-run-count"></span>
+            <button type="button" id="lotw-stop" data-i18n="stop">Stop</button></div>
+          <p class="lotw-wide" id="lotw-last" aria-live="polite"></p>
+        </div>
+        <div class="group" role="group" aria-labelledby="g-lotw_tqsl">
+          <span class="legend" id="g-lotw_tqsl">TQSL</span>
+          <p class="lotw-wide" id="lotw-tqsl" aria-live="polite"></p>
+          <p class="hint lotw-wide" id="lotw-tqsl-hint" data-i18n="lotw_tqsl_hint"></p>
+          <div class="row"><label for="lotw-tqsl-path" data-i18n="lotw_tqsl_path">Path to TQSL:</label>
+            <span class="field"><input id="lotw-tqsl-path" class="long" data-path="lotw.tqsl_path" name="lotw.tqsl_path" size="40" spellcheck="false" autocomplete="off">
+              <button type="button" id="lotw-find" data-i18n="lotw_look_again" data-i18n-title="lotw_find_tip">Look again</button></span></div>
+        </div>
+        <div class="group" role="group" aria-labelledby="g-lotw_callsigns">
+          <span class="legend" id="g-lotw_callsigns" data-i18n="lotw_callsigns">Callsigns to sign for</span>
+          <p class="hint lotw-wide" data-i18n="lotw_callsigns_hint"></p>
+          <p class="hint warning lotw-wide" id="lotw-no-locations" data-i18n="lotw_no_locations" hidden></p>
+          <ul class="lotw-stations lotw-wide" id="lotw-stations"></ul>
+        </div>
+        <div class="group" role="group" aria-labelledby="g-lotw_login">
+          <span class="legend" id="g-lotw_login" data-i18n="lotw_login_group">LoTW login (optional)</span>
+          <p class="hint lotw-wide" data-i18n="lotw_login_hint"></p>
+          <label><span data-i18n="lotw_login">Login:</span> <input id="lotw-login" data-path="lotw.login" name="lotw.login" size="15" spellcheck="false" autocomplete="off"></label>
+          <!-- Never filled from the program: a password that is kept is not sent to a page. -->
+          <label><span data-i18n="password">Password:</span> <input type="password" id="lotw-password" name="lotw_password" size="15" autocomplete="new-password"></label>
+          <p class="hint lotw-wide" id="lotw-kept" aria-live="polite"></p>
+          <div class="buttons"><button type="button" id="lotw-check" data-i18n="lotw_check_login">Check the login</button>
+            <span id="lotw-check-said" aria-live="polite"></span></div>
         </div>
       </div>
       <div class="settings-page" id="set-automation" role="tabpanel" hidden>

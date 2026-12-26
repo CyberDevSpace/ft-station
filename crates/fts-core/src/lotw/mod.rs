@@ -376,6 +376,24 @@ impl Sync {
     pub fn id(&self) -> Option<&str> {
         short(self.id.as_ref(), MAX_ID)
     }
+
+    /// The callsign the request is for, in capitals, or why the frame names none.
+    fn named(&self) -> Result<String, Unreadable> {
+        let station = short(self.station.as_ref(), 20)
+            .ok_or(Unreadable::NoStation)?
+            .to_ascii_uppercase();
+        if is_callsign(&station) {
+            Ok(station)
+        } else {
+            Err(Unreadable::StationNotCallsign)
+        }
+    }
+
+    /// The callsign the request is for, as its run names it, for whoever shows a request before
+    /// it is read. `None` for a frame that names none: its run ends as it begins.
+    pub fn station(&self) -> Option<String> {
+        self.named().ok()
+    }
 }
 
 /// One contact of a request: the site's id for it and its ADIF record.
@@ -526,12 +544,7 @@ impl Request {
     /// The request in a frame, or why the frame is none.
     pub(crate) fn read(frame: Sync) -> Result<Request, Unreadable> {
         let id = frame.id().ok_or(Unreadable::NoId)?.to_string();
-        let station = short(frame.station.as_ref(), 20)
-            .ok_or(Unreadable::NoStation)?
-            .to_ascii_uppercase();
-        if !is_callsign(&station) {
-            return Err(Unreadable::StationNotCallsign);
-        }
+        let station = frame.named()?;
         if frame.upload.malformed || frame.check.malformed {
             return Err(Unreadable::ListsMalformed);
         }
@@ -816,6 +829,32 @@ pub(crate) mod tests {
 
     fn read(value: Value) -> Result<Request, Unreadable> {
         Request::read(frame(value))
+    }
+
+    /// The callsign of a frame can be had before the request is read: it is the one the run
+    /// will name, and there is none where the run would refuse the frame for it.
+    #[test]
+    fn the_callsign_of_a_frame_is_the_one_its_run_names() {
+        let station = |value: Value| frame(value).station();
+        let named = json!({ "id": "x", "station": " ur3pki/p " });
+        assert_eq!(station(named.clone()).as_deref(), Some("UR3PKI/P"));
+        assert_eq!(station(named.clone()), read(named).ok().map(|r| r.station));
+        // Whom to answer is another question.
+        assert_eq!(
+            station(json!({ "station": "UR3PKI" })).as_deref(),
+            Some("UR3PKI")
+        );
+        for none in [
+            json!({ "id": "x" }),
+            json!({ "id": "x", "station": "" }),
+            json!({ "id": "x", "station": ["UR3PKI"] }),
+            json!({ "id": "x", "station": "not a call!" }),
+            json!({ "id": "x", "station": "UR3PKI".repeat(4) }),
+            json!(["UR3PKI"]),
+        ] {
+            assert_eq!(station(none.clone()), None, "{none}");
+            assert!(none.get("id").is_none() || read(none).is_err());
+        }
     }
 
     #[test]

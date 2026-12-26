@@ -25,6 +25,8 @@ pub use fts_core::filtering::{CqTargets, Filtering, MIN_SIGNAL_OFF, News, Prefix
 use fts_core::grid::Grid;
 pub use fts_core::highlight::Highlighting;
 pub use fts_core::ignore::IgnoreList;
+/// A callsign contacts are signed for with TQSL, for an interface that sets them.
+pub use fts_core::lotw::Station;
 use fts_core::qso::{Automation, Limits};
 /// The options of auto-call and Auto CQ, for an interface that sets them.
 pub use fts_core::qso::{ModeSwitch, Priority};
@@ -165,6 +167,7 @@ pub struct Settings {
     pub web: Web,
     /// The QRZ.com account; its password is set with `EngineCommand::QrzPassword`.
     pub qrz_user: String,
+    pub lotw: Lotw,
     pub filter: Filter,
     /// `cty.dat`; `None` is [`CTY_FILE`] in the configuration folder.
     pub cty_file: Option<PathBuf>,
@@ -219,6 +222,7 @@ impl Default for Settings {
             site: Site::default(),
             web: Web::default(),
             qrz_user: String::new(),
+            lotw: Lotw::default(),
             filter: Filter::default(),
             cty_file: None,
             log_file: None,
@@ -922,6 +926,40 @@ impl Default for Site {
     }
 }
 
+/// Logbook of The World: the contacts a log page of uahamaward.com asks to be sent are signed on
+/// this computer by TQSL. The password of the LoTW account is not here and not in the settings
+/// file: it is set with `EngineCommand::LotwPassword` and kept in the system's password store.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Lotw {
+    /// The TQSL program; empty to look for it where its installer puts it.
+    pub tqsl_path: String,
+    /// The LoTW account a request is compared with; empty to compare with nothing.
+    pub login: String,
+    /// The callsigns contacts are signed for, each with its Station Location of TQSL and
+    /// whether a small request for it is sent without a question.
+    pub stations: Vec<Station>,
+}
+
+impl Lotw {
+    /// The texts without the spaces around them, the callsigns in capitals, and each callsign
+    /// once: of two entries for one a request is signed with the first.
+    pub fn tidy(&mut self) {
+        self.tqsl_path = self.tqsl_path.trim().to_string();
+        self.login = self.login.trim().to_string();
+        let mut seen: Vec<String> = Vec::new();
+        self.stations.retain_mut(|station| {
+            station.callsign = station.callsign.trim().to_ascii_uppercase();
+            station.location = station.location.trim().to_string();
+            let new = !station.callsign.is_empty() && !seen.contains(&station.callsign);
+            if new {
+                seen.push(station.callsign.clone());
+            }
+            new
+        });
+    }
+}
+
 /// What the "Log QSO" window keeps from one QSO to the next: "Tx power" and "Comments" with
 /// "Retain" checked beside them.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -1082,6 +1120,7 @@ pub fn load(dir: &Path) -> Loaded {
                 }
             }
             filter.tidy();
+            stored.settings.lotw.tidy();
             Loaded {
                 settings: stored.settings,
                 qrz_password: stored.qrz_password,
@@ -1351,5 +1390,87 @@ mod tests {
         assert_eq!(loaded.settings, Settings::default());
         assert!(loaded.problem.is_some());
         assert!(dir.join("settings.json.bad").exists());
+    }
+
+    /// A settings file written before the program knew of LoTW loads, with nothing chosen; and
+    /// what is chosen survives the file. The file has no place for the LoTW password.
+    #[test]
+    fn the_lotw_section_is_empty_in_an_older_file_and_survives_a_newer_one() {
+        let dir = temp_dir("settings-lotw");
+        fs::write(
+            dir.join(SETTINGS_FILE),
+            r#"{"my_call":"UR3PKI","qrz_user":"ur3pki","site":{"enabled":true,"port":8081}}"#,
+        )
+        .unwrap();
+        let loaded = load(&dir);
+        assert!(loaded.problem.is_none());
+        assert_eq!(loaded.settings.lotw, Lotw::default());
+        assert_eq!(
+            loaded.settings.site.port, 8081,
+            "the rest of the file is read"
+        );
+
+        let mut s = loaded.settings;
+        s.lotw = Lotw {
+            tqsl_path: "/opt/tqsl/tqsl".into(),
+            login: "ur3pki".into(),
+            stations: vec![Station {
+                callsign: "UR3PKI".into(),
+                location: "Home".into(),
+                quiet: true,
+            }],
+        };
+        save(&dir, &s, "").unwrap();
+        assert_eq!(load(&dir).settings.lotw, s.lotw);
+        let file: serde_json::Value =
+            serde_json::from_str(&fs::read_to_string(dir.join(SETTINGS_FILE)).unwrap()).unwrap();
+        let keys: Vec<&String> = file["lotw"].as_object().unwrap().keys().collect();
+        assert_eq!(keys, ["login", "stations", "tqsl_path"]);
+        assert!(file.get("lotw_password").is_none());
+
+        // A section of another shape leaves the rest of the file readable.
+        fs::write(
+            dir.join(SETTINGS_FILE),
+            r#"{"my_call":"UR3PKI","lotw":{"login":"ur3pki","stations":[{"callsign":"ur3pki"}]}}"#,
+        )
+        .unwrap();
+        let loaded = load(&dir);
+        assert_eq!(loaded.settings.lotw.login, "ur3pki");
+        assert_eq!(loaded.settings.lotw.stations[0].location, "");
+        assert!(!loaded.settings.lotw.stations[0].quiet);
+        // What a hand wrote into the file is tidied as it is read.
+        assert_eq!(loaded.settings.lotw.stations[0].callsign, "UR3PKI");
+    }
+
+    #[test]
+    fn the_lotw_section_is_tidied() {
+        let station = |callsign: &str, location: &str, quiet| Station {
+            callsign: callsign.into(),
+            location: location.into(),
+            quiet,
+        };
+        let mut lotw = Lotw {
+            tqsl_path: "  /opt/tqsl ".into(),
+            login: " ur3pki\n".into(),
+            stations: vec![
+                station(" ur3pki ", " Home ", true),
+                station("", "Nowhere", false),
+                station("UR3PKI", "Field", false),
+                station("ur3pki/p", "Field", false),
+            ],
+        };
+        lotw.tidy();
+        assert_eq!(lotw.tqsl_path, "/opt/tqsl");
+        assert_eq!(lotw.login, "ur3pki");
+        assert_eq!(
+            lotw.stations,
+            [
+                station("UR3PKI", "Home", true),
+                station("UR3PKI/P", "Field", false)
+            ]
+        );
+        let tidy = lotw.clone();
+        lotw.tidy();
+        assert_eq!(lotw, tidy);
     }
 }

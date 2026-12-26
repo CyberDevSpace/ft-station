@@ -728,6 +728,273 @@ old = '        let stays = |call: &str| partner.is_some_and(|p| same_station(p, 
 new = '        let stays = |call: &str| !gone(call);'
 tests = ["a_station_the_lists_take_out_is_forgotten_and_the_partner_stays"]
 
+# ---- 14 ----
+# Rule 14 is proposed and waits for the owner's decision (CLAUDE.md). The world the core's tests
+# stand in for refuses an upload that had no yes, one in a test run, and a run of TQSL for a
+# callsign that is not ticked or for a page that has gone: that is what most of these fall on.
+
+[[guard]]
+rule = "14"
+breaks = "LoTW: a page of any origin is taken for the site's"
+file = "crates/fts-engine/src/site.rs"
+suite = "engine"
+old = '''
+    let site = origin
+        .is_some_and(|origin| origin == SITE_ORIGIN || lotw_of(&lotw).origins.contains(&origin));
+'''
+new = '''
+    let site = origin.is_some();
+'''
+tests = ["only_a_page_of_the_site_is_told_of_lotw", "a_page_from_elsewhere_is_refused_and_nothing_is_run"]
+
+[[guard]]
+rule = "14"
+breaks = "LoTW: a page that wrote two origins is taken by the first"
+file = "crates/fts-engine/src/site.rs"
+suite = "engine"
+old = '        (Some(origin), None) => origin.to_str().ok().map(str::to_string),'
+new = '        (Some(origin), _) => origin.to_str().ok().map(str::to_string),'
+tests = ["only_a_page_of_the_site_is_told_of_lotw"]
+
+[[guard]]
+rule = "14"
+breaks = "LoTW: a request of a page from elsewhere is read"
+file = "crates/fts-engine/src/site.rs"
+suite = "engine"
+old = '''
+    if !site {
+        let id = head.id()?.to_string();
+        return Some(Asked::Stranger { page, id });
+    }
+'''
+new = ''
+tests = ["what_a_page_says_is_read_as_far_as_who_says_it_allows", "what_a_page_asks_of_lotw_is_heard_by_who_asks", "a_page_from_elsewhere_is_refused_and_nothing_is_run"]
+
+[[guard]]
+rule = "14"
+breaks = "LoTW is offered with no interface to ask the operator on"
+file = "crates/fts-engine/src/engine/lotw.rs"
+suite = "engine"
+old = '        let shown = self.lotw.options.window || self.lotw.interfaces > 0;'
+new = '        let shown = true;'
+tests = ["lotw_is_offered_only_while_an_interface_can_show_the_question"]
+
+[[guard]]
+rule = "14"
+breaks = "LoTW: a request is taken while LoTW is not offered"
+file = "crates/fts-engine/src/engine/lotw.rs"
+suite = "engine"
+old = '''
+        let refused = if self.lotw_offer().is_none() {
+            Some(Ending::NotOffered)
+        } else if Self::update_running() {
+'''
+new = '''
+        let refused = if Self::update_running() {
+'''
+tests = ["lotw_is_offered_only_while_an_interface_can_show_the_question"]
+
+[[guard]]
+rule = "14"
+breaks = "LoTW: a second request is taken while one is in work"
+file = "crates/fts-engine/src/engine/lotw.rs"
+suite = "engine"
+old = '''
+        self.lotw.run.is_some()
+'''
+new = '''
+        false
+'''
+tests = ["one_request_at_a_time_and_a_stop_or_an_answer_is_not_kept_for_the_next"]
+
+[[guard]]
+rule = "14"
+breaks = "LoTW: an answer that names another request answers the one in work"
+file = "crates/fts-engine/src/engine/lotw.rs"
+suite = "engine"
+old = '''
+        if reply.request != run.request || question.request != run.request {
+            return;
+        }
+'''
+new = ''
+tests = ["an_answer_to_another_request_is_ignored_and_cancel_sends_nothing"]
+
+[[guard]]
+rule = "14"
+breaks = "LoTW: the request of a page that has gone is not told so"
+file = "crates/fts-engine/src/engine/lotw.rs"
+suite = "engine"
+old = '''
+                    run.page = None;
+                    run.gone.store(true, Ordering::SeqCst);
+'''
+new = '''
+                    run.page = None;
+'''
+tests = ["a_page_that_leaves_before_the_answer_takes_its_request_with_it"]
+
+[[guard]]
+rule = "14"
+breaks = "LoTW: the test mode does not reach the request"
+file = "crates/fts-engine/src/lotw/mod.rs"
+suite = "engine"
+old = '        test_only: request.options.test_only,'
+new = '        test_only: false,'
+tests = ["the_test_mode_asks_and_signs_and_never_sends"]
+
+[[guard]]
+rule = "14"
+breaks = "LoTW: the engine runs an upload in the test mode"
+file = "crates/fts-engine/src/lotw/mod.rs"
+suite = "engine"
+old = '''
+        if self.options.test_only {
+            return Err(Unrun::NotStarted(String::new()));
+        }
+'''
+new = ''
+no_test = "the second layer: in a test run the walk ends before the upload (`fts_core::lotw::run::perform`), so no test gets to this line"
+
+[[guard]]
+rule = "14"
+breaks = "LoTW: a test run sends"
+file = "crates/fts-core/src/lotw/run.rs"
+suite = "core"
+old = '''
+    if setup.test_only {
+        run.left_unsent();'''
+new = '''
+    if false {
+        run.left_unsent();'''
+tests = ["a_test_run_does_everything_but_send"]
+
+[[guard]]
+rule = "14"
+breaks = "LoTW: a callsign that is not ticked is signed for"
+file = "crates/fts-core/src/lotw/run.rs"
+suite = "core"
+old = '    let Some(entry) = Station::of(setup.stations, &request.station) else {'
+new = '    let Some(entry) = setup.stations.first() else {'
+tests = ["nothing_is_signed_for_a_callsign_that_is_not_set_up"]
+
+[[guard]]
+rule = "14"
+breaks = "LoTW: an upload goes unasked without the callsign's tick"
+file = "crates/fts-core/src/lotw/run.rs"
+suite = "core"
+old = '    let quiet = entry.quiet'
+new = '    let quiet = true'
+tests = ["the_operator_says_no_and_nothing_is_sent", "a_small_batch_is_not_asked_about_once_the_operator_said_so"]
+
+[[guard]]
+rule = "14"
+breaks = "LoTW: more than a hundred contacts go unasked"
+file = "crates/fts-core/src/lotw/run.rs"
+suite = "core"
+old = '''
+        && question.count <= QUIET_BATCH
+'''
+new = ''
+tests = ["a_small_batch_is_not_asked_about_once_the_operator_said_so"]
+
+[[guard]]
+rule = "14"
+breaks = "LoTW: a contact LoTW may hold otherwise goes unasked"
+file = "crates/fts-core/src/lotw/run.rs"
+suite = "core"
+old = '''
+        && question.near == 0
+'''
+new = ''
+tests = ["a_contact_lotw_may_hold_under_another_band_or_time_is_always_asked_about"]
+
+[[guard]]
+rule = "14"
+breaks = "LoTW: an upload goes unasked after a comparison that failed"
+file = "crates/fts-core/src/lotw/run.rs"
+suite = "core"
+old = '''
+            Compared::Failed(_) | Compared::NothingHeld
+'''
+new = '''
+            Compared::NothingHeld
+'''
+tests = ["a_small_batch_is_not_asked_about_once_the_operator_said_so"]
+
+[[guard]]
+rule = "14"
+breaks = "LoTW: an upload goes unasked after LoTW's empty list where the site has contacts as sent"
+file = "crates/fts-core/src/lotw/run.rs"
+suite = "core"
+old = '''
+            Compared::Failed(_) | Compared::NothingHeld
+'''
+new = '''
+            Compared::Failed(_)
+'''
+tests = ["an_empty_list_where_the_site_has_contacts_as_sent_is_always_asked_about"]
+
+[[guard]]
+rule = "14"
+breaks = "LoTW: the operator's no sends all the same"
+file = "crates/fts-core/src/lotw/run.rs"
+suite = "core"
+old = '                }) => return Some(run.finish(&request, Ending::Declined)),'
+new = '                }) => break,'
+tests = ["the_operator_says_no_and_nothing_is_sent"]
+
+[[guard]]
+rule = "14"
+breaks = "LoTW: an answer to another request's question sends this one"
+file = "crates/fts-core/src/lotw/run.rs"
+suite = "core"
+old = '''
+                Some(reply) if reply.request != question.request => {}
+'''
+new = ''
+tests = ["an_answer_to_another_request_is_not_this_requests_answer"]
+
+[[guard]]
+rule = "14"
+breaks = "LoTW: a question nobody answered, its page gone, sends"
+file = "crates/fts-core/src/lotw/run.rs"
+suite = "core"
+old = '                None => return Some(run.finish(&request, Ending::Stopped)),'
+new = '                None => break,'
+tests = ["the_page_going_away_ends_a_request_until_the_operator_has_answered"]
+
+[[guard]]
+rule = "14"
+breaks = "LoTW: a batch that goes unasked is sent for a page that has gone"
+file = "crates/fts-core/src/lotw/run.rs"
+suite = "core"
+old = '''
+    if quiet {
+        if halted(outside, Wait::BeforeSending) {'''
+new = '''
+    if quiet {
+        if false {'''
+tests = ["the_page_going_away_ends_a_request_until_the_operator_has_answered"]
+
+[[guard]]
+rule = "14"
+breaks = "LoTW: a page going away ends no wait of its request"
+file = "crates/fts-core/src/lotw/run.rs"
+suite = "core"
+old = '    outside.stopped() || (wait == Wait::BeforeSending && outside.page_gone())'
+new = '    outside.stopped()'
+tests = ["the_page_going_away_ends_a_request_until_the_operator_has_answered"]
+
+[[guard]]
+rule = "14"
+breaks = "LoTW: the pages of a program without a window are not counted"
+file = "apps/ft-station-web/src/lib.rs"
+suite = "web"
+old = '    let _connected = hub.connected();'
+new = '    let _connected = ();'
+tests = ["the_pages_connected_are_counted_by_the_server_itself"]
+
 # ---- page ----
 
 [[guard]]

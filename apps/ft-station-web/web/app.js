@@ -356,6 +356,111 @@ const STRINGS = {
     doubt_contest: "a contest's exchange from a callsign not heard otherwise: outside a contest most likely nobody sent this",
     doubt_hash_fox: "a DXpedition's message from a Fox heard only as a hash: most likely nobody sent this",
     set_call: 'Set My Call and My Grid in Settings.',
+    lotw_title: 'LoTW: your answer is awaited',
+    lotw_request: 'Request',
+    lotw_idle: 'No request since the program started.',
+    lotw_tqsl_not_at_path: 'There is no TQSL at the given path',
+    lotw_tqsl_no_version: 'TQSL was found, but did not say its version',
+    lotw_tqsl_hint: "TQSL is ARRL's program that signs a log with the certificate of your callsign. Install it and get a certificate, or say below where it is.",
+    lotw_find_tip: 'Looks for TQSL and reads its Station Locations anew. A path just typed is looked at after OK.',
+    lotw_callsigns_hint: "The program signs for the ticked callsigns only. The list is TQSL's Station Locations: each has a callsign and a certificate of its own.",
+    lotw_sign_for: 'This program may sign for %1',
+    lotw_callsign: 'Callsign:',
+    lotw_test_mode: 'Test mode (--lotw-test): everything is done but the upload. Nothing is sent to LoTW.',
+    lotw_request_running: 'Request in work',
+    lotw_request_last: 'Last request',
+    lotw_of: '%1 of %2',
+    lotw_stage_report: 'reading what LoTW already holds…',
+    lotw_stage_sign: 'TQSL is checking the contacts, nothing is sent…',
+    lotw_stage_confirm: 'waiting for your answer',
+    lotw_stage_upload: 'TQSL is signing and uploading to LoTW…',
+    lotw_ended_done: 'Done.',
+    lotw_ended_tested: 'Test run: everything was done but the upload.',
+    lotw_ended_stopped: 'Stopped before anything was sent.',
+    lotw_ended_declined: 'You cancelled the upload.',
+    lotw_ended_stopped_sending: 'Stopped while TQSL was uploading: the next request will show what LoTW took.',
+    lotw_ended_unreadable: "The request of the site's page could not be read.",
+    lotw_ended_not_offered: 'The request came from a page LoTW is not offered to.',
+    lotw_ended_updating: 'The program is being updated.',
+    lotw_ended_busy: 'Another request was under way.',
+    lotw_ended_fault: 'The program failed while working on the request.',
+    lotw_ended_not_chosen: 'The callsign is not ticked on the "LoTW" tab.',
+    lotw_ended_no_location: 'TQSL has no Station Location "%1" for this callsign, or cannot be told to use it.',
+    lotw_tqsl_timed_out: 'TQSL did not finish in %1 minutes and was ended.',
+    lotw_tqsl_not_started: 'TQSL could not be started: %1',
+    lotw_tqsl_mismatch: 'TQSL answered in a way this program does not understand: nothing is concluded from it.',
+    lotw_exit_cancelled: 'The run was cancelled in TQSL.',
+    lotw_exit_rejected: 'LoTW rejected the file.',
+    lotw_exit_unexpected_answer: 'LoTW answered TQSL with something it did not expect.',
+    lotw_exit_error: 'TQSL reported an error of its own: most often the callsign certificate or the Station Location.',
+    lotw_exit_log_unreadable: 'TQSL could not read the log.',
+    lotw_exit_file_unwritable: 'TQSL could not write its file.',
+    lotw_exit_not_begun: 'TQSL signed nothing and named no contact: the callsign certificate is not valid (an expired one included), or another TQSL is signing a log right now.',
+    lotw_exit_command: 'TQSL did not accept the command, or it names a Station Location TQSL does not have.',
+    lotw_exit_no_connection: 'TQSL has no connection to LoTW.',
+    lotw_exit_busy: 'TQSL is busy: another program is signing a log right now.',
+    lotw_exit_other: 'TQSL ended with exit code %1.',
+    lotw_exit_abnormal: 'The system ended TQSL.',
+    lotw_sum_uploaded: 'uploaded: %1',
+    lotw_sum_signed_before: 'signed by this TQSL before: %1',
+    lotw_sum_in_lotw: 'already in LoTW: %1',
+    lotw_sum_confirmed: 'confirmed: %1',
+    lotw_sum_absent: 'not shown by LoTW yet: %1',
+    lotw_sum_rejected: 'refused: %1',
+    lotw_sum_held_back: 'would have been uploaded: %1',
+    lotw_fail_refused: 'LoTW answered: %1',
+    lotw_fail_cut_short: "LoTW's list came cut short",
+    lotw_fail_no_password: 'the password of the saved login is not where it was kept',
+    lotw_net_timed_out: 'LoTW did not answer in time',
+    lotw_net_no_connection: 'LoTW could not be reached',
+    lotw_net_status: 'LoTW answered with HTTP status %1',
+    lotw_net_too_long: "LoTW's answer is too long",
+    lotw_net_other: 'the request to LoTW failed',
+    lotw_tqsl_missing: 'TQSL %1 or newer was not found.',
+    lotw_tqsl_old: 'TQSL %1 is too old: %2 or newer is needed.',
+    lotw_tqsl_path: 'Path to TQSL:',
+    lotw_tqsl_path_hint: 'empty: the program looks for it',
+    lotw_look_again: 'Look again',
+    lotw_save_first: 'Save the settings with "OK" first',
+    lotw_callsigns: 'Callsigns to sign for',
+    lotw_no_locations: 'TQSL has no Station Location. Make one in TQSL and press "Look again".',
+    lotw_location_gone: 'TQSL has no such Station Location now: choose another.',
+    lotw_callsign_gone: 'TQSL no longer has a Station Location for this callsign',
+    lotw_unnameable: '"%1": TQSL on this computer takes no name outside Latin letters from a program, and it has several Station Locations. Rename it in TQSL to Latin letters and press "Look again".',
+    lotw_quiet: 'Do not ask before an upload of no more than %1 contacts',
+    lotw_login_group: 'LoTW login (optional)',
+    lotw_login_hint: 'With a login the program first reads what LoTW already holds and does not send it again. Without one everything this TQSL has not signed goes.',
+    lotw_login: 'Login:',
+    lotw_password_saved: 'saved',
+    lotw_kept_system: "The password is kept in the system's password store, not in the settings file.",
+    lotw_kept_memory: 'The password is kept only until the program closes: the system has no password store.',
+    lotw_no_password: 'No password is saved for this login.',
+    lotw_password_needs_login: 'A password is not kept without a login: enter the login.',
+    lotw_check_login: 'Check the login',
+    lotw_login_checking: 'asking LoTW…',
+    lotw_login_accepted: 'LoTW took the login and the password.',
+    lotw_ask_title: 'Send to LoTW?',
+    lotw_ask_title_test: 'LoTW test run',
+    lotw_ask_count: 'Contacts to sign and upload:',
+    lotw_ask_days: 'Days:',
+    lotw_ask_modes: 'Modes:',
+    lotw_ask_not_sent: 'Not uploaded:',
+    lotw_ask_other_time: 'of them under another time: %1',
+    lotw_ask_refused_why: "the site's log page will show why",
+    lotw_compared_yes: 'Compared with LoTW: what it already holds is not sent.',
+    lotw_compared_no_login: 'No LoTW login is saved, so nothing was compared with LoTW.',
+    lotw_compared_rest: 'Everything this TQSL has not signed yet goes, what was sent from another program before included.',
+    lotw_compared_nothing: "LoTW listed no contact of %1 for these days, though the site has some of them as sent. That happens when LoTW has not processed what was sent yet, or when the LoTW login is of another account than the one with this callsign's certificate.",
+    lotw_not_compared: 'Comparing with LoTW failed: %1.',
+    lotw_near: 'Contacts to check: %1. LoTW holds another record with the same station close in time, one that is none of these.',
+    lotw_near_pair: "%1: yours %2, LoTW's %3",
+    lotw_near_more: 'and %1 more',
+    lotw_near_note: 'If it is the same contact, it goes to LoTW as a second record.',
+    lotw_cannot_delete: 'What is sent to LoTW cannot be deleted from it.',
+    lotw_test_sends_nothing: 'Test mode: TQSL will upload nothing.',
+    lotw_ask_quiet: 'Do not ask again for %1 when there are no more than %2 contacts',
+    lotw_send: 'Send %1',
+    lotw_go_on_test: 'Go on with the test',
   },
   uk: {
     offline: 'Немає зв’язку з програмою. Пробую ще…',
@@ -707,6 +812,111 @@ const STRINGS = {
     doubt_contest: 'обмін контесту від позивного, якого більше ніде не чути: поза контестом найімовірніше цього ніхто не передавав',
     doubt_hash_fox: 'повідомлення DXpedition від Fox, почутого лише хешем: найімовірніше, цього ніхто не передавав',
     set_call: 'Вкажіть свій позивний і локатор у Налаштуваннях.',
+    lotw_title: 'LoTW: чекає вашої відповіді',
+    lotw_request: 'Запит',
+    lotw_idle: 'Запитів від запуску програми не було.',
+    lotw_tqsl_not_at_path: 'За вказаним шляхом TQSL немає',
+    lotw_tqsl_no_version: 'TQSL знайдено, але версії він не назвав',
+    lotw_tqsl_hint: 'TQSL — програма ARRL, що підписує журнал сертифікатом вашого позивного. Встановіть її й отримайте сертифікат або вкажіть нижче, де вона лежить.',
+    lotw_find_tip: 'Шукає TQSL і читає його Station Location заново. Щойно вписаний шлях береться після «Гаразд».',
+    lotw_callsigns_hint: 'Програма підписує лише для позначених позивних. Список — це Station Location із TQSL: у кожного свій позивний і сертифікат.',
+    lotw_sign_for: 'Ця програма може підписувати для %1',
+    lotw_callsign: 'Позивний:',
+    lotw_test_mode: 'Пробний режим (--lotw-test): робиться все, крім надсилання. У LoTW нічого не йде.',
+    lotw_request_running: 'Запит у роботі',
+    lotw_request_last: 'Останній запит',
+    lotw_of: '%1 із %2',
+    lotw_stage_report: 'читаю, що LoTW вже має…',
+    lotw_stage_sign: "TQSL перевіряє зв'язки, нічого не надсилається…",
+    lotw_stage_confirm: 'чекаю вашої відповіді',
+    lotw_stage_upload: 'TQSL підписує й надсилає в LoTW…',
+    lotw_ended_done: 'Готово.',
+    lotw_ended_tested: 'Пробний запуск: зроблено все, крім надсилання.',
+    lotw_ended_stopped: 'Зупинено до надсилання: нічого не пішло.',
+    lotw_ended_declined: 'Ви скасували надсилання.',
+    lotw_ended_stopped_sending: 'Зупинено, коли TQSL уже надсилав: що LoTW прийняв, покаже наступний запит.',
+    lotw_ended_unreadable: 'Запит сторінки сайту не вдалося прочитати.',
+    lotw_ended_not_offered: 'Запит прийшов зі сторінки, якій LoTW не пропонується.',
+    lotw_ended_updating: 'Програма оновлюється.',
+    lotw_ended_busy: 'Тривав інший запит.',
+    lotw_ended_fault: 'Програма дала збій під час роботи над запитом.',
+    lotw_ended_not_chosen: 'Позивний не позначено на вкладці «LoTW».',
+    lotw_ended_no_location: 'TQSL не має Station Location «%1» для цього позивного або не може взяти його за назвою.',
+    lotw_tqsl_timed_out: 'TQSL не закінчив за %1 хв, і його зупинено.',
+    lotw_tqsl_not_started: 'TQSL не вдалося запустити: %1',
+    lotw_tqsl_mismatch: 'TQSL відповів так, як ця програма не розуміє: висновків із цього не зроблено.',
+    lotw_exit_cancelled: 'Роботу скасовано в TQSL.',
+    lotw_exit_rejected: 'LoTW відхилив файл.',
+    lotw_exit_unexpected_answer: 'LoTW відповів TQSL не тим, чого той чекав.',
+    lotw_exit_error: 'TQSL повідомив про власну помилку: найчастіше це сертифікат позивного або Station Location.',
+    lotw_exit_log_unreadable: 'TQSL не зміг прочитати журнал.',
+    lotw_exit_file_unwritable: 'TQSL не зміг записати свій файл.',
+    lotw_exit_not_begun: "TQSL нічого не підписав і не назвав жодного зв'язку: сертифікат позивного недійсний (зокрема прострочений) або інший TQSL саме підписує журнал.",
+    lotw_exit_command: 'TQSL не прийняв команду, або вона називає Station Location, якого TQSL не має.',
+    lotw_exit_no_connection: "TQSL не має з'єднання з LoTW.",
+    lotw_exit_busy: 'TQSL зайнятий: інша програма саме підписує журнал.',
+    lotw_exit_other: 'TQSL завершився з кодом %1.',
+    lotw_exit_abnormal: 'TQSL завершила система.',
+    lotw_sum_uploaded: 'надіслано: %1',
+    lotw_sum_signed_before: 'цей TQSL підписував раніше: %1',
+    lotw_sum_in_lotw: 'уже в LoTW: %1',
+    lotw_sum_confirmed: 'підтверджено: %1',
+    lotw_sum_absent: 'LoTW ще не показує: %1',
+    lotw_sum_rejected: 'відхилено: %1',
+    lotw_sum_held_back: 'було б надіслано: %1',
+    lotw_fail_refused: 'LoTW відповів: %1',
+    lotw_fail_cut_short: 'список LoTW прийшов не до кінця',
+    lotw_fail_no_password: 'пароля збереженого логіну немає там, де він зберігався',
+    lotw_net_timed_out: 'LoTW не відповів вчасно',
+    lotw_net_no_connection: 'до LoTW не вдалося дістатися',
+    lotw_net_status: 'LoTW відповів статусом HTTP %1',
+    lotw_net_too_long: 'відповідь LoTW задовга',
+    lotw_net_other: 'запит до LoTW не вдався',
+    lotw_tqsl_missing: 'TQSL %1 або новішого не знайдено.',
+    lotw_tqsl_old: 'TQSL %1 застарий: потрібен %2 або новіший.',
+    lotw_tqsl_path: 'Шлях до TQSL:',
+    lotw_tqsl_path_hint: 'порожнє: програма шукає сама',
+    lotw_look_again: 'Шукати знову',
+    lotw_save_first: 'Спершу збережіть налаштування кнопкою «Гаразд»',
+    lotw_callsigns: 'Позивні, для яких підписувати',
+    lotw_no_locations: 'У TQSL немає жодного Station Location. Створіть його в TQSL і натисніть «Шукати знову».',
+    lotw_location_gone: 'Такого Station Location у TQSL зараз немає: оберіть інший.',
+    lotw_callsign_gone: 'у TQSL більше немає Station Location для цього позивного',
+    lotw_unnameable: "«%1»: TQSL на цьому комп'ютері не приймає від програм назв не латиницею, а Station Location у нього кілька. Перейменуйте його в TQSL латиницею й натисніть «Шукати знову».",
+    lotw_quiet: "Не питати перед надсиланням, коли зв'язків не більше %1",
+    lotw_login_group: "Вхід у LoTW (необов'язково)",
+    lotw_login_hint: 'З логіном програма спершу читає, що LoTW вже має, і не надсилає цього вдруге. Без нього йде все, чого цей TQSL ще не підписував.',
+    lotw_login: 'Логін:',
+    lotw_password_saved: 'збережено',
+    lotw_kept_system: 'Пароль лежить у сховищі паролів системи, не у файлі налаштувань.',
+    lotw_kept_memory: 'Пароль тримається лише до закриття програми: сховища паролів у системі немає.',
+    lotw_no_password: 'Пароль для цього логіну не збережено.',
+    lotw_password_needs_login: 'Пароль без логіну не зберігається: впишіть логін.',
+    lotw_check_login: 'Перевірити вхід',
+    lotw_login_checking: 'питаю LoTW…',
+    lotw_login_accepted: 'LoTW прийняв логін і пароль.',
+    lotw_ask_title: 'Надіслати в LoTW?',
+    lotw_ask_title_test: 'Пробний запуск LoTW',
+    lotw_ask_count: "Зв'язків підписати й надіслати:",
+    lotw_ask_days: 'Дні:',
+    lotw_ask_modes: "Види зв'язку:",
+    lotw_ask_not_sent: 'Не надсилається:',
+    lotw_ask_other_time: 'з них з іншим часом: %1',
+    lotw_ask_refused_why: 'причини покаже сторінка журналу на сайті',
+    lotw_compared_yes: 'Звірено з LoTW: того, що там уже є, не надсилаю.',
+    lotw_compared_no_login: 'Логін LoTW не збережено, тож із LoTW не звірено.',
+    lotw_compared_rest: 'Піде все, чого цей TQSL ще не підписував, і те, що раніше надсилали з іншої програми, теж.',
+    lotw_compared_nothing: "LoTW не показав жодного зв'язку %1 за ці дні, хоча сайт має частину з них як надіслані. Так буває, коли LoTW ще не опрацював надіслане або коли логін LoTW — не того облікового запису, де сертифікат цього позивного.",
+    lotw_not_compared: 'Звірити з LoTW не вдалося: %1.',
+    lotw_near: "Зв'язків до перевірки: %1. LoTW має з тією самою станцією інший запис, близький у часі, якого немає серед ваших.",
+    lotw_near_pair: '%1: у вас %2, у LoTW %3',
+    lotw_near_more: 'та ще %1',
+    lotw_near_note: "Якщо це той самий зв'язок, він піде в LoTW другим записом.",
+    lotw_cannot_delete: 'Надісланого в LoTW видалити не можна.',
+    lotw_test_sends_nothing: 'Пробний режим: TQSL нічого не надішле.',
+    lotw_ask_quiet: "Більше не питати для %1, коли зв'язків не більше %2",
+    lotw_send: 'Надіслати %1',
+    lotw_go_on_test: 'Продовжити пробу',
   },
   es: {
     offline: 'Sin conexión con el programa. Reintentando…',
@@ -1054,6 +1264,111 @@ const STRINGS = {
     doubt_contest: 'un intercambio de concurso de un indicativo no oído de otro modo: fuera de un concurso, lo más probable es que nadie lo haya enviado',
     doubt_hash_fox: 'un mensaje de DXpedición de un Fox oído solo como hash: lo más probable es que nadie lo haya enviado',
     set_call: 'Indique Mi indicativo y Mi locator en Ajustes.',
+    lotw_title: 'LoTW: se espera su respuesta',
+    lotw_request: 'Petición',
+    lotw_idle: 'Ninguna petición desde que se inició el programa.',
+    lotw_tqsl_not_at_path: 'No hay TQSL en la ruta indicada',
+    lotw_tqsl_no_version: 'Se encontró TQSL, pero no dijo su versión',
+    lotw_tqsl_hint: 'TQSL es el programa de la ARRL que firma un libro con el certificado de su indicativo. Instálelo y obtenga un certificado, o indique abajo dónde está.',
+    lotw_find_tip: 'Busca TQSL y lee de nuevo sus Station Location. Una ruta recién escrita se usa después de «Aceptar».',
+    lotw_callsigns_hint: 'El programa firma solo para los indicativos marcados. La lista son las Station Location de TQSL: cada una tiene su indicativo y su certificado.',
+    lotw_sign_for: 'Este programa puede firmar para %1',
+    lotw_callsign: 'Indicativo:',
+    lotw_test_mode: 'Modo de prueba (--lotw-test): se hace todo menos la subida. No se envía nada a LoTW.',
+    lotw_request_running: 'Solicitud en curso',
+    lotw_request_last: 'Última solicitud',
+    lotw_of: '%1 de %2',
+    lotw_stage_report: 'leyendo lo que LoTW ya tiene…',
+    lotw_stage_sign: 'TQSL comprueba los QSO, no se envía nada…',
+    lotw_stage_confirm: 'esperando su respuesta',
+    lotw_stage_upload: 'TQSL firma y sube a LoTW…',
+    lotw_ended_done: 'Hecho.',
+    lotw_ended_tested: 'Prueba: se hizo todo menos la subida.',
+    lotw_ended_stopped: 'Detenido antes de enviar nada.',
+    lotw_ended_declined: 'Usted canceló la subida.',
+    lotw_ended_stopped_sending: 'Detenido mientras TQSL subía: la próxima solicitud mostrará qué aceptó LoTW.',
+    lotw_ended_unreadable: 'No se pudo leer la solicitud de la página del sitio.',
+    lotw_ended_not_offered: 'La solicitud vino de una página a la que no se ofrece LoTW.',
+    lotw_ended_updating: 'El programa se está actualizando.',
+    lotw_ended_busy: 'Había otra solicitud en curso.',
+    lotw_ended_fault: 'El programa falló al procesar la solicitud.',
+    lotw_ended_not_chosen: 'El indicativo no está marcado en la pestaña "LoTW".',
+    lotw_ended_no_location: 'TQSL no tiene la Station Location "%1" para este indicativo, o no se le puede indicar que la use.',
+    lotw_tqsl_timed_out: 'TQSL no terminó en %1 minutos y fue cerrado.',
+    lotw_tqsl_not_started: 'No se pudo iniciar TQSL: %1',
+    lotw_tqsl_mismatch: 'TQSL respondió de un modo que este programa no entiende: no se saca ninguna conclusión.',
+    lotw_exit_cancelled: 'La operación se canceló en TQSL.',
+    lotw_exit_rejected: 'LoTW rechazó el archivo.',
+    lotw_exit_unexpected_answer: 'LoTW respondió a TQSL algo que este no esperaba.',
+    lotw_exit_error: 'TQSL informó de un error propio: casi siempre el certificado del indicativo o la Station Location.',
+    lotw_exit_log_unreadable: 'TQSL no pudo leer el log.',
+    lotw_exit_file_unwritable: 'TQSL no pudo escribir su archivo.',
+    lotw_exit_not_begun: 'TQSL no firmó nada ni nombró ningún QSO: el certificado del indicativo no es válido (también si ha caducado), u otro TQSL está firmando un log ahora.',
+    lotw_exit_command: 'TQSL no aceptó la orden, o esta nombra una Station Location que TQSL no tiene.',
+    lotw_exit_no_connection: 'TQSL no tiene conexión con LoTW.',
+    lotw_exit_busy: 'TQSL está ocupado: otro programa está firmando un log ahora.',
+    lotw_exit_other: 'TQSL terminó con el código %1.',
+    lotw_exit_abnormal: 'El sistema cerró TQSL.',
+    lotw_sum_uploaded: 'subidos: %1',
+    lotw_sum_signed_before: 'ya firmados por este TQSL: %1',
+    lotw_sum_in_lotw: 'ya en LoTW: %1',
+    lotw_sum_confirmed: 'confirmados: %1',
+    lotw_sum_absent: 'LoTW aún no los muestra: %1',
+    lotw_sum_rejected: 'rechazados: %1',
+    lotw_sum_held_back: 'se habrían subido: %1',
+    lotw_fail_refused: 'LoTW respondió: %1',
+    lotw_fail_cut_short: 'la lista de LoTW llegó incompleta',
+    lotw_fail_no_password: 'la contraseña del usuario guardado no está donde se guardó',
+    lotw_net_timed_out: 'LoTW no respondió a tiempo',
+    lotw_net_no_connection: 'no se pudo conectar con LoTW',
+    lotw_net_status: 'LoTW respondió con el estado HTTP %1',
+    lotw_net_too_long: 'la respuesta de LoTW es demasiado larga',
+    lotw_net_other: 'la consulta a LoTW falló',
+    lotw_tqsl_missing: 'No se encontró TQSL %1 o posterior.',
+    lotw_tqsl_old: 'TQSL %1 es demasiado antiguo: hace falta %2 o posterior.',
+    lotw_tqsl_path: 'Ruta de TQSL:',
+    lotw_tqsl_path_hint: 'vacío: el programa lo busca',
+    lotw_look_again: 'Buscar de nuevo',
+    lotw_save_first: 'Guarde primero los ajustes con "Aceptar"',
+    lotw_callsigns: 'Indicativos para los que se firma',
+    lotw_no_locations: 'TQSL no tiene ninguna Station Location. Cree una en TQSL y pulse "Buscar de nuevo".',
+    lotw_location_gone: 'TQSL ya no tiene esa Station Location: elija otra.',
+    lotw_callsign_gone: 'TQSL ya no tiene una Station Location para este indicativo',
+    lotw_unnameable: '"%1": en este equipo TQSL no acepta de un programa nombres con letras no latinas, y tiene varias Station Locations. Cámbiele el nombre en TQSL a letras latinas y pulse "Buscar de nuevo".',
+    lotw_quiet: 'No preguntar antes de subir %1 QSO o menos',
+    lotw_login_group: 'Usuario de LoTW (opcional)',
+    lotw_login_hint: 'Con un usuario el programa lee primero lo que LoTW ya tiene y no lo envía otra vez. Sin él se envía todo lo que este TQSL no ha firmado.',
+    lotw_login: 'Usuario:',
+    lotw_password_saved: 'guardada',
+    lotw_kept_system: 'La contraseña está en el almacén de contraseñas del sistema, no en el archivo de ajustes.',
+    lotw_kept_memory: 'La contraseña se guarda solo hasta que se cierre el programa: el sistema no tiene almacén de contraseñas.',
+    lotw_no_password: 'No hay contraseña guardada para este usuario.',
+    lotw_password_needs_login: 'Sin usuario no se guarda la contraseña: escriba el usuario.',
+    lotw_check_login: 'Comprobar el usuario',
+    lotw_login_checking: 'consultando LoTW…',
+    lotw_login_accepted: 'LoTW aceptó el usuario y la contraseña.',
+    lotw_ask_title: '¿Enviar a LoTW?',
+    lotw_ask_title_test: 'Prueba de LoTW',
+    lotw_ask_count: 'QSO para firmar y subir:',
+    lotw_ask_days: 'Días:',
+    lotw_ask_modes: 'Modos:',
+    lotw_ask_not_sent: 'No se sube:',
+    lotw_ask_other_time: 'de ellos con otra hora: %1',
+    lotw_ask_refused_why: 'la página del log en el sitio mostrará por qué',
+    lotw_compared_yes: 'Comparado con LoTW: lo que ya tiene no se envía.',
+    lotw_compared_no_login: 'No hay usuario de LoTW guardado, así que no se comparó nada con LoTW.',
+    lotw_compared_rest: 'Se envía todo lo que este TQSL aún no ha firmado, incluido lo que antes se envió desde otro programa.',
+    lotw_compared_nothing: 'LoTW no mostró ningún QSO de %1 en estos días, aunque el sitio tiene algunos como enviados. Ocurre cuando LoTW aún no ha procesado lo enviado, o cuando el usuario de LoTW es de otra cuenta que la del certificado de este indicativo.',
+    lotw_not_compared: 'No se pudo comparar con LoTW: %1.',
+    lotw_near: 'QSO por revisar: %1. LoTW tiene con la misma estación otro registro cercano en el tiempo que no es ninguno de los suyos.',
+    lotw_near_pair: '%1: el suyo %2, el de LoTW %3',
+    lotw_near_more: 'y %1 más',
+    lotw_near_note: 'Si es el mismo QSO, irá a LoTW como un segundo registro.',
+    lotw_cannot_delete: 'Lo enviado a LoTW no se puede borrar de allí.',
+    lotw_test_sends_nothing: 'Modo de prueba: TQSL no subirá nada.',
+    lotw_ask_quiet: 'No volver a preguntar para %1 cuando haya %2 QSO o menos',
+    lotw_send: 'Enviar %1',
+    lotw_go_on_test: 'Seguir con la prueba',
   },
   it: {
     offline: 'Nessuna connessione con il programma. Nuovo tentativo…',
@@ -1401,6 +1716,111 @@ const STRINGS = {
     doubt_contest: "uno scambio da contest di un nominativo non sentito altrimenti: fuori da un contest molto probabilmente nessuno l'ha inviato",
     doubt_hash_fox: "un messaggio da DXpedition di un Fox sentito solo come hash: molto probabilmente nessuno l'ha inviato",
     set_call: 'Impostate Mio nominativo e Mio locatore in Impostazioni.',
+    lotw_title: 'LoTW: si attende la vostra risposta',
+    lotw_request: 'Richiesta',
+    lotw_idle: "Nessuna richiesta dall'avvio del programma.",
+    lotw_tqsl_not_at_path: "Non c'è TQSL nel percorso indicato",
+    lotw_tqsl_no_version: 'TQSL trovato, ma non ha detto la sua versione',
+    lotw_tqsl_hint: "TQSL è il programma dell'ARRL che firma un log con il certificato del vostro nominativo. Installatelo e ottenete un certificato, oppure indicate qui sotto dove si trova.",
+    lotw_find_tip: 'Cerca TQSL e rilegge le sue Station Location. Un percorso appena scritto vale dopo «OK».',
+    lotw_callsigns_hint: "Il programma firma solo per i nominativi spuntati. L'elenco sono le Station Location di TQSL: ognuna ha il suo nominativo e il suo certificato.",
+    lotw_sign_for: 'Questo programma può firmare per %1',
+    lotw_callsign: 'Nominativo:',
+    lotw_test_mode: "Modalità di prova (--lotw-test): si fa tutto tranne l'invio. A LoTW non viene inviato nulla.",
+    lotw_request_running: 'Richiesta in corso',
+    lotw_request_last: 'Ultima richiesta',
+    lotw_of: '%1 di %2',
+    lotw_stage_report: 'leggo ciò che LoTW ha già…',
+    lotw_stage_sign: 'TQSL controlla i QSO, nulla viene inviato…',
+    lotw_stage_confirm: 'in attesa della sua risposta',
+    lotw_stage_upload: 'TQSL firma e invia a LoTW…',
+    lotw_ended_done: 'Fatto.',
+    lotw_ended_tested: "Prova: è stato fatto tutto tranne l'invio.",
+    lotw_ended_stopped: 'Fermato prima di inviare qualcosa.',
+    lotw_ended_declined: "Ha annullato l'invio.",
+    lotw_ended_stopped_sending: 'Fermato mentre TQSL inviava: la prossima richiesta mostrerà che cosa ha accettato LoTW.',
+    lotw_ended_unreadable: 'Non è stato possibile leggere la richiesta della pagina del sito.',
+    lotw_ended_not_offered: 'La richiesta è arrivata da una pagina a cui LoTW non è offerto.',
+    lotw_ended_updating: 'Il programma è in aggiornamento.',
+    lotw_ended_busy: "Era in corso un'altra richiesta.",
+    lotw_ended_fault: 'Il programma ha avuto un errore durante la richiesta.',
+    lotw_ended_not_chosen: 'Il nominativo non è spuntato nella scheda "LoTW".',
+    lotw_ended_no_location: 'TQSL non ha la Station Location "%1" per questo nominativo, o non può sceglierla per nome.',
+    lotw_tqsl_timed_out: 'TQSL non ha finito in %1 minuti ed è stato chiuso.',
+    lotw_tqsl_not_started: 'Impossibile avviare TQSL: %1',
+    lotw_tqsl_mismatch: 'TQSL ha risposto in un modo che questo programma non capisce: non se ne conclude nulla.',
+    lotw_exit_cancelled: "L'operazione è stata annullata in TQSL.",
+    lotw_exit_rejected: 'LoTW ha rifiutato il file.',
+    lotw_exit_unexpected_answer: 'LoTW ha risposto a TQSL qualcosa di inatteso.',
+    lotw_exit_error: 'TQSL ha segnalato un proprio errore: di solito il certificato del nominativo o la Station Location.',
+    lotw_exit_log_unreadable: 'TQSL non ha potuto leggere il log.',
+    lotw_exit_file_unwritable: 'TQSL non ha potuto scrivere il suo file.',
+    lotw_exit_not_begun: 'TQSL non ha firmato nulla e non ha nominato alcun QSO: il certificato del nominativo non è valido (anche se scaduto), oppure un altro TQSL sta firmando un log.',
+    lotw_exit_command: 'TQSL non ha accettato il comando, oppure indica una Station Location che TQSL non ha.',
+    lotw_exit_no_connection: 'TQSL non ha connessione con LoTW.',
+    lotw_exit_busy: 'TQSL è occupato: un altro programma sta firmando un log.',
+    lotw_exit_other: 'TQSL è terminato con il codice %1.',
+    lotw_exit_abnormal: 'Il sistema ha chiuso TQSL.',
+    lotw_sum_uploaded: 'inviati: %1',
+    lotw_sum_signed_before: 'già firmati da questo TQSL: %1',
+    lotw_sum_in_lotw: 'già in LoTW: %1',
+    lotw_sum_confirmed: 'confermati: %1',
+    lotw_sum_absent: 'non ancora mostrati da LoTW: %1',
+    lotw_sum_rejected: 'rifiutati: %1',
+    lotw_sum_held_back: 'sarebbero stati inviati: %1',
+    lotw_fail_refused: 'LoTW ha risposto: %1',
+    lotw_fail_cut_short: "l'elenco di LoTW è arrivato incompleto",
+    lotw_fail_no_password: "la password dell'utente salvato non è più dove era conservata",
+    lotw_net_timed_out: 'LoTW non ha risposto in tempo',
+    lotw_net_no_connection: 'LoTW non è raggiungibile',
+    lotw_net_status: 'LoTW ha risposto con lo stato HTTP %1',
+    lotw_net_too_long: 'la risposta di LoTW è troppo lunga',
+    lotw_net_other: 'la richiesta a LoTW non è riuscita',
+    lotw_tqsl_missing: 'TQSL %1 o successivo non è stato trovato.',
+    lotw_tqsl_old: 'TQSL %1 è troppo vecchio: serve %2 o successivo.',
+    lotw_tqsl_path: 'Percorso di TQSL:',
+    lotw_tqsl_path_hint: 'vuoto: il programma lo cerca',
+    lotw_look_again: 'Cerca di nuovo',
+    lotw_save_first: 'Salvare prima le impostazioni con "OK"',
+    lotw_callsigns: 'Nominativi per cui firmare',
+    lotw_no_locations: 'TQSL non ha alcuna Station Location. Crearne una in TQSL e premere "Cerca di nuovo".',
+    lotw_location_gone: "TQSL non ha più questa Station Location: sceglierne un'altra.",
+    lotw_callsign_gone: 'TQSL non ha più una Station Location per questo nominativo',
+    lotw_unnameable: '"%1": su questo computer TQSL non accetta da un programma nomi con lettere non latine, e ha più Station Location. Rinominarla in TQSL con lettere latine e premere "Cerca di nuovo".',
+    lotw_quiet: 'Non chiedere prima di un invio di non più di %1 QSO',
+    lotw_login_group: 'Accesso a LoTW (facoltativo)',
+    lotw_login_hint: "Con l'accesso il programma legge prima ciò che LoTW ha già e non lo invia di nuovo. Senza, viene inviato tutto ciò che questo TQSL non ha ancora firmato.",
+    lotw_login: 'Utente:',
+    lotw_password_saved: 'salvata',
+    lotw_kept_system: 'La password è nel portachiavi del sistema, non nel file delle impostazioni.',
+    lotw_kept_memory: 'La password resta solo fino alla chiusura del programma: il sistema non ha un portachiavi.',
+    lotw_no_password: 'Nessuna password salvata per questo utente.',
+    lotw_password_needs_login: "Senza utente la password non viene conservata: inserire l'utente.",
+    lotw_check_login: "Verifica l'accesso",
+    lotw_login_checking: 'chiedo a LoTW…',
+    lotw_login_accepted: 'LoTW ha accettato utente e password.',
+    lotw_ask_title: 'Inviare a LoTW?',
+    lotw_ask_title_test: 'Prova LoTW',
+    lotw_ask_count: 'QSO da firmare e inviare:',
+    lotw_ask_days: 'Giorni:',
+    lotw_ask_modes: 'Modi:',
+    lotw_ask_not_sent: 'Non inviato:',
+    lotw_ask_other_time: 'di cui con un altro orario: %1',
+    lotw_ask_refused_why: 'la pagina del log sul sito mostrerà perché',
+    lotw_compared_yes: 'Confrontato con LoTW: ciò che ha già non viene inviato.',
+    lotw_compared_no_login: 'Nessun accesso a LoTW salvato, quindi nulla è stato confrontato con LoTW.',
+    lotw_compared_rest: 'Viene inviato tutto ciò che questo TQSL non ha ancora firmato, compreso ciò che era già stato inviato da un altro programma.',
+    lotw_compared_nothing: "LoTW non ha elencato alcun QSO di %1 per questi giorni, anche se il sito ne ha alcuni come inviati. Succede quando LoTW non ha ancora elaborato ciò che è stato inviato, o quando l'accesso a LoTW è di un account diverso da quello con il certificato di questo nominativo.",
+    lotw_not_compared: 'Il confronto con LoTW non è riuscito: %1.',
+    lotw_near: 'QSO da controllare: %1. LoTW ha con la stessa stazione un altro record vicino nel tempo, che non è nessuno dei suoi.',
+    lotw_near_pair: '%1: il suo %2, quello di LoTW %3',
+    lotw_near_more: 'e altri %1',
+    lotw_near_note: 'Se è lo stesso QSO, va a LoTW come secondo record.',
+    lotw_cannot_delete: 'Ciò che è inviato a LoTW non può esserne cancellato.',
+    lotw_test_sends_nothing: 'Modalità di prova: TQSL non invierà nulla.',
+    lotw_ask_quiet: 'Non chiedere più per %1 quando i QSO non sono più di %2',
+    lotw_send: 'Invia %1',
+    lotw_go_on_test: 'Continua la prova',
   },
   ja: {
     offline: 'プログラムに接続できません。再試行中…',
@@ -1748,6 +2168,111 @@ const STRINGS = {
     doubt_contest: 'ほかで聞こえていないコールサインのコンテスト用交換。コンテスト以外では、おそらく誰も送信していません',
     doubt_hash_fox: 'ハッシュでしか聞こえていないFoxのDXペディション用メッセージ。おそらく誰も送信していません',
     set_call: '設定で自局コールサインと自局のグリッドロケーターを入力してください。',
+    lotw_title: 'LoTW: 回答をお待ちしています',
+    lotw_request: '要求',
+    lotw_idle: 'プログラムの起動後、要求はありません。',
+    lotw_tqsl_not_at_path: '指定のパスにTQSLがありません',
+    lotw_tqsl_no_version: 'TQSLは見つかりましたが、バージョンを答えませんでした',
+    lotw_tqsl_hint: 'TQSLは、コールサインの証明書でログに署名するARRLのプログラムです。インストールして証明書を取得するか、下に場所を指定してください。',
+    lotw_find_tip: 'TQSLを探し、そのStation Locationを読み直します。入力したばかりのパスは「OK」の後に使われます。',
+    lotw_callsigns_hint: 'プログラムはチェックを付けたコールサインだけに署名します。一覧はTQSLのStation Locationで、それぞれにコールサインと証明書があります。',
+    lotw_sign_for: 'このプログラムは %1 に署名してよい',
+    lotw_callsign: 'コールサイン:',
+    lotw_test_mode: 'テストモード (--lotw-test): アップロード以外をすべて行います。LoTW には何も送信されません。',
+    lotw_request_running: '処理中の依頼',
+    lotw_request_last: '前回の依頼',
+    lotw_of: '%1 / %2',
+    lotw_stage_report: 'LoTW の登録済みデータを読み込み中…',
+    lotw_stage_sign: 'TQSL が QSO を確認中です。送信はされません…',
+    lotw_stage_confirm: '回答を待っています',
+    lotw_stage_upload: 'TQSL が署名して LoTW にアップロード中…',
+    lotw_ended_done: '完了しました。',
+    lotw_ended_tested: 'テスト実行: アップロード以外をすべて行いました。',
+    lotw_ended_stopped: '何も送信される前に停止しました。',
+    lotw_ended_declined: 'アップロードをキャンセルしました。',
+    lotw_ended_stopped_sending: 'TQSL のアップロード中に停止しました。LoTW が受け取った分は次の依頼で分かります。',
+    lotw_ended_unreadable: 'サイトのページからの依頼を読み取れませんでした。',
+    lotw_ended_not_offered: 'LoTW を提供していないページからの依頼でした。',
+    lotw_ended_updating: 'プログラムを更新中です。',
+    lotw_ended_busy: '別の依頼を処理中でした。',
+    lotw_ended_fault: '依頼の処理中にプログラムでエラーが発生しました。',
+    lotw_ended_not_chosen: '「LoTW」タブでこのコールサインにチェックが入っていません。',
+    lotw_ended_no_location: 'TQSL にこのコールサインの Station Location「%1」がないか、名前で指定できません。',
+    lotw_tqsl_timed_out: 'TQSL が %1 分以内に終わらなかったため終了させました。',
+    lotw_tqsl_not_started: 'TQSL を起動できませんでした: %1',
+    lotw_tqsl_mismatch: 'TQSL の応答をこのプログラムは解釈できませんでした。結果は不明です。',
+    lotw_exit_cancelled: 'TQSL 側で取り消されました。',
+    lotw_exit_rejected: 'LoTW がファイルを拒否しました。',
+    lotw_exit_unexpected_answer: 'LoTW から TQSL に想定外の応答がありました。',
+    lotw_exit_error: 'TQSL 自身のエラーです。多くはコールサイン証明書か Station Location が原因です。',
+    lotw_exit_log_unreadable: 'TQSL がログを読み込めませんでした。',
+    lotw_exit_file_unwritable: 'TQSL がファイルを書き込めませんでした。',
+    lotw_exit_not_begun: 'TQSL は何も署名せず、どの QSO も示しませんでした。コールサイン証明書が無効（期限切れを含む）か、別の TQSL がログに署名中です。',
+    lotw_exit_command: 'TQSL がコマンドを受け付けなかったか、TQSL にない Station Location が指定されました。',
+    lotw_exit_no_connection: 'TQSL が LoTW に接続できません。',
+    lotw_exit_busy: 'TQSL は使用中です。別のプログラムがログに署名しています。',
+    lotw_exit_other: 'TQSL が終了コード %1 で終了しました。',
+    lotw_exit_abnormal: 'システムが TQSL を終了させました。',
+    lotw_sum_uploaded: 'アップロード: %1',
+    lotw_sum_signed_before: 'この TQSL で署名済み: %1',
+    lotw_sum_in_lotw: 'LoTW に登録済み: %1',
+    lotw_sum_confirmed: 'コンファーム済み: %1',
+    lotw_sum_absent: 'LoTW に未反映: %1',
+    lotw_sum_rejected: '拒否: %1',
+    lotw_sum_held_back: 'アップロードされるはずだった数: %1',
+    lotw_fail_refused: 'LoTW の応答: %1',
+    lotw_fail_cut_short: 'LoTW のリストが途中で切れていました',
+    lotw_fail_no_password: '保存したログインのパスワードが保管場所にありません',
+    lotw_net_timed_out: 'LoTW から時間内に応答がありません',
+    lotw_net_no_connection: 'LoTW に接続できません',
+    lotw_net_status: 'LoTW が HTTP ステータス %1 を返しました',
+    lotw_net_too_long: 'LoTW の応答が長すぎます',
+    lotw_net_other: 'LoTW への問い合わせに失敗しました',
+    lotw_tqsl_missing: 'TQSL %1 以降が見つかりません。',
+    lotw_tqsl_old: 'TQSL %1 は古すぎます。%2 以降が必要です。',
+    lotw_tqsl_path: 'TQSL のパス:',
+    lotw_tqsl_path_hint: '空欄: プログラムが探します',
+    lotw_look_again: '再検索',
+    lotw_save_first: '先に「OK」で設定を保存してください',
+    lotw_callsigns: '署名するコールサイン',
+    lotw_no_locations: 'TQSL に Station Location がありません。TQSL で作成し、「再検索」を押してください。',
+    lotw_location_gone: 'この Station Location は TQSL にもうありません。別のものを選んでください。',
+    lotw_callsign_gone: 'TQSL にこのコールサインの Station Location がもうありません',
+    lotw_unnameable: '「%1」: このコンピューターの TQSL はプログラムからラテン文字以外の名前を受け付けず、Station Location が複数あります。TQSL でラテン文字の名前に変更し、「再検索」を押してください。',
+    lotw_quiet: '%1 QSO 以下のアップロードでは確認しない',
+    lotw_login_group: 'LoTW ログイン（任意）',
+    lotw_login_hint: 'ログインがあると、プログラムはまず LoTW の登録済みデータを読み、同じものを再送しません。ない場合は、この TQSL が未署名のものをすべて送ります。',
+    lotw_login: 'ログイン:',
+    lotw_password_saved: '保存済み',
+    lotw_kept_system: 'パスワードはシステムのパスワード保管庫にあり、設定ファイルには入りません。',
+    lotw_kept_memory: 'パスワードはプログラムを閉じるまでしか保持されません。システムにパスワード保管庫がありません。',
+    lotw_no_password: 'このログインのパスワードは保存されていません。',
+    lotw_password_needs_login: 'ログインがないとパスワードは保存されません。ログインを入力してください。',
+    lotw_check_login: 'ログインを確認',
+    lotw_login_checking: 'LoTW に問い合わせ中…',
+    lotw_login_accepted: 'LoTW がログインとパスワードを受け付けました。',
+    lotw_ask_title: 'LoTW に送信しますか？',
+    lotw_ask_title_test: 'LoTW テスト実行',
+    lotw_ask_count: '署名してアップロードする QSO:',
+    lotw_ask_days: '日付:',
+    lotw_ask_modes: 'モード:',
+    lotw_ask_not_sent: 'アップロードしないもの:',
+    lotw_ask_other_time: 'うち時刻が異なるもの: %1',
+    lotw_ask_refused_why: '理由はサイトのログページに表示されます',
+    lotw_compared_yes: 'LoTW と照合済み: 登録済みのものは送信しません。',
+    lotw_compared_no_login: 'LoTW ログインが保存されていないため、LoTW との照合はしていません。',
+    lotw_compared_rest: 'この TQSL が未署名のものはすべて送信されます。以前に別のプログラムから送信したものも含まれます。',
+    lotw_compared_nothing: 'LoTW はこの期間の %1 の QSO を 1 件も示しませんでしたが、サイトでは一部が送信済みです。LoTW が送信分をまだ処理していないか、LoTW ログインがこのコールサインの証明書とは別のアカウントの場合に起こります。',
+    lotw_not_compared: 'LoTW との照合に失敗しました: %1。',
+    lotw_near: '確認が必要な QSO: %1。LoTW には同じ局との時刻の近い別の記録があり、今回のどの QSO でもありません。',
+    lotw_near_pair: '%1: 自局 %2、LoTW %3',
+    lotw_near_more: 'ほか %1 件',
+    lotw_near_note: '同じ QSO であれば、LoTW には 2 件目の記録として送られます。',
+    lotw_cannot_delete: 'LoTW に送信したものは削除できません。',
+    lotw_test_sends_nothing: 'テストモード: TQSL は何もアップロードしません。',
+    lotw_ask_quiet: '%1 については、%2 QSO 以下なら今後確認しない',
+    lotw_send: '%1 件を送信',
+    lotw_go_on_test: 'テストを続ける',
   },
   de: {
     offline: 'Keine Verbindung zum Programm. Neuer Versuch…',
@@ -2095,6 +2620,111 @@ const STRINGS = {
     doubt_contest: 'ein Contest-Austausch von einem sonst nicht gehörten Rufzeichen: außerhalb eines Contests hat das höchstwahrscheinlich niemand gesendet',
     doubt_hash_fox: 'eine DXpeditions-Nachricht von einem nur als Hash gehörten Fox: höchstwahrscheinlich hat das niemand gesendet',
     set_call: 'Mein Rufz. und Mein Locator in den Einstellungen eintragen.',
+    lotw_title: 'LoTW: Ihre Antwort wird erwartet',
+    lotw_request: 'Anfrage',
+    lotw_idle: 'Seit dem Programmstart gab es keine Anfrage.',
+    lotw_tqsl_not_at_path: 'Unter dem angegebenen Pfad gibt es kein TQSL',
+    lotw_tqsl_no_version: 'TQSL wurde gefunden, nannte aber seine Version nicht',
+    lotw_tqsl_hint: 'TQSL ist das Programm der ARRL, das ein Log mit dem Zertifikat Ihres Rufzeichens signiert. Installieren Sie es und holen Sie ein Zertifikat, oder geben Sie unten an, wo es liegt.',
+    lotw_find_tip: 'Sucht TQSL und liest seine Station Locations neu. Ein eben eingegebener Pfad gilt nach „OK“.',
+    lotw_callsigns_hint: 'Das Programm signiert nur für die angehakten Rufzeichen. Die Liste sind die Station Locations von TQSL: jede hat ihr Rufzeichen und ihr Zertifikat.',
+    lotw_sign_for: 'Dieses Programm darf für %1 signieren',
+    lotw_callsign: 'Rufzeichen:',
+    lotw_test_mode: 'Testmodus (--lotw-test): alles außer dem Hochladen. An LoTW wird nichts gesendet.',
+    lotw_request_running: 'Anfrage in Arbeit',
+    lotw_request_last: 'Letzte Anfrage',
+    lotw_of: '%1 von %2',
+    lotw_stage_report: 'lese, was LoTW schon hat…',
+    lotw_stage_sign: 'TQSL prüft die QSOs, nichts wird gesendet…',
+    lotw_stage_confirm: 'warte auf Ihre Antwort',
+    lotw_stage_upload: 'TQSL signiert und lädt zu LoTW hoch…',
+    lotw_ended_done: 'Fertig.',
+    lotw_ended_tested: 'Testlauf: alles außer dem Hochladen wurde erledigt.',
+    lotw_ended_stopped: 'Angehalten, bevor etwas gesendet wurde.',
+    lotw_ended_declined: 'Sie haben das Hochladen abgebrochen.',
+    lotw_ended_stopped_sending: 'Angehalten, während TQSL hochlud: die nächste Anfrage zeigt, was LoTW angenommen hat.',
+    lotw_ended_unreadable: 'Die Anfrage der Webseite konnte nicht gelesen werden.',
+    lotw_ended_not_offered: 'Die Anfrage kam von einer Seite, der LoTW nicht angeboten wird.',
+    lotw_ended_updating: 'Das Programm wird gerade aktualisiert.',
+    lotw_ended_busy: 'Eine andere Anfrage lief gerade.',
+    lotw_ended_fault: 'Das Programm ist bei der Bearbeitung der Anfrage gescheitert.',
+    lotw_ended_not_chosen: 'Das Rufzeichen ist auf dem Reiter "LoTW" nicht angekreuzt.',
+    lotw_ended_no_location: 'TQSL hat für dieses Rufzeichen keine Station Location "%1" oder kann sie nicht nach Namen wählen.',
+    lotw_tqsl_timed_out: 'TQSL wurde nach %1 Minuten nicht fertig und wurde beendet.',
+    lotw_tqsl_not_started: 'TQSL konnte nicht gestartet werden: %1',
+    lotw_tqsl_mismatch: 'TQSL hat auf eine Weise geantwortet, die dieses Programm nicht versteht: daraus wird nichts geschlossen.',
+    lotw_exit_cancelled: 'Der Vorgang wurde in TQSL abgebrochen.',
+    lotw_exit_rejected: 'LoTW hat die Datei abgelehnt.',
+    lotw_exit_unexpected_answer: 'LoTW hat TQSL etwas Unerwartetes geantwortet.',
+    lotw_exit_error: 'TQSL meldete einen eigenen Fehler: meist das Rufzeichen-Zertifikat oder die Station Location.',
+    lotw_exit_log_unreadable: 'TQSL konnte das Log nicht lesen.',
+    lotw_exit_file_unwritable: 'TQSL konnte seine Datei nicht schreiben.',
+    lotw_exit_not_begun: 'TQSL hat nichts signiert und kein QSO genannt: das Rufzeichen-Zertifikat ist ungültig (auch abgelaufen), oder ein anderes TQSL signiert gerade ein Log.',
+    lotw_exit_command: 'TQSL hat den Befehl nicht angenommen, oder er nennt eine Station Location, die TQSL nicht hat.',
+    lotw_exit_no_connection: 'TQSL hat keine Verbindung zu LoTW.',
+    lotw_exit_busy: 'TQSL ist beschäftigt: ein anderes Programm signiert gerade ein Log.',
+    lotw_exit_other: 'TQSL endete mit dem Code %1.',
+    lotw_exit_abnormal: 'Das System hat TQSL beendet.',
+    lotw_sum_uploaded: 'hochgeladen: %1',
+    lotw_sum_signed_before: 'von diesem TQSL schon signiert: %1',
+    lotw_sum_in_lotw: 'schon in LoTW: %1',
+    lotw_sum_confirmed: 'bestätigt: %1',
+    lotw_sum_absent: 'von LoTW noch nicht gezeigt: %1',
+    lotw_sum_rejected: 'abgelehnt: %1',
+    lotw_sum_held_back: 'wären hochgeladen worden: %1',
+    lotw_fail_refused: 'LoTW antwortete: %1',
+    lotw_fail_cut_short: 'die Liste von LoTW kam unvollständig an',
+    lotw_fail_no_password: 'das Passwort des gespeicherten Logins ist nicht mehr dort, wo es lag',
+    lotw_net_timed_out: 'LoTW hat nicht rechtzeitig geantwortet',
+    lotw_net_no_connection: 'LoTW war nicht erreichbar',
+    lotw_net_status: 'LoTW antwortete mit HTTP-Status %1',
+    lotw_net_too_long: 'die Antwort von LoTW ist zu lang',
+    lotw_net_other: 'die Anfrage an LoTW ist fehlgeschlagen',
+    lotw_tqsl_missing: 'TQSL %1 oder neuer wurde nicht gefunden.',
+    lotw_tqsl_old: 'TQSL %1 ist zu alt: %2 oder neuer wird gebraucht.',
+    lotw_tqsl_path: 'Pfad zu TQSL:',
+    lotw_tqsl_path_hint: 'leer: das Programm sucht selbst',
+    lotw_look_again: 'Erneut suchen',
+    lotw_save_first: 'Zuerst die Einstellungen mit "OK" speichern',
+    lotw_callsigns: 'Rufzeichen, für die signiert wird',
+    lotw_no_locations: 'TQSL hat keine Station Location. Legen Sie eine in TQSL an und drücken Sie "Erneut suchen".',
+    lotw_location_gone: 'TQSL hat diese Station Location nicht mehr: wählen Sie eine andere.',
+    lotw_callsign_gone: 'TQSL hat für dieses Rufzeichen keine Station Location mehr',
+    lotw_unnameable: '"%1": TQSL nimmt auf diesem Computer von Programmen keinen Namen außerhalb lateinischer Buchstaben an, und es hat mehrere Station Locations. Benennen Sie sie in TQSL mit lateinischen Buchstaben um und drücken Sie "Erneut suchen".',
+    lotw_quiet: 'Vor dem Hochladen von höchstens %1 QSOs nicht fragen',
+    lotw_login_group: 'LoTW-Login (optional)',
+    lotw_login_hint: 'Mit einem Login liest das Programm zuerst, was LoTW schon hat, und sendet es nicht noch einmal. Ohne Login geht alles hinaus, was dieses TQSL noch nicht signiert hat.',
+    lotw_login: 'Login:',
+    lotw_password_saved: 'gespeichert',
+    lotw_kept_system: 'Das Passwort liegt im Passwortspeicher des Systems, nicht in der Einstellungsdatei.',
+    lotw_kept_memory: 'Das Passwort bleibt nur, bis das Programm schließt: das System hat keinen Passwortspeicher.',
+    lotw_no_password: 'Für diesen Login ist kein Passwort gespeichert.',
+    lotw_password_needs_login: 'Ohne Login wird kein Passwort gespeichert: geben Sie den Login ein.',
+    lotw_check_login: 'Login prüfen',
+    lotw_login_checking: 'frage LoTW…',
+    lotw_login_accepted: 'LoTW hat Login und Passwort angenommen.',
+    lotw_ask_title: 'An LoTW senden?',
+    lotw_ask_title_test: 'LoTW-Testlauf',
+    lotw_ask_count: 'QSOs zum Signieren und Hochladen:',
+    lotw_ask_days: 'Tage:',
+    lotw_ask_modes: 'Betriebsarten:',
+    lotw_ask_not_sent: 'Wird nicht hochgeladen:',
+    lotw_ask_other_time: 'davon mit anderer Zeit: %1',
+    lotw_ask_refused_why: 'die Log-Seite der Website zeigt, warum',
+    lotw_compared_yes: 'Mit LoTW abgeglichen: was es schon hat, wird nicht gesendet.',
+    lotw_compared_no_login: 'Es ist kein LoTW-Login gespeichert, daher wurde nichts mit LoTW abgeglichen.',
+    lotw_compared_rest: 'Es geht alles hinaus, was dieses TQSL noch nicht signiert hat, auch was früher aus einem anderen Programm gesendet wurde.',
+    lotw_compared_nothing: 'LoTW hat für diese Tage kein QSO von %1 gezeigt, obwohl die Website einige davon als gesendet führt. Das geschieht, wenn LoTW das Gesendete noch nicht verarbeitet hat oder wenn der LoTW-Login zu einem anderen Konto gehört als dem mit dem Zertifikat dieses Rufzeichens.',
+    lotw_not_compared: 'Der Abgleich mit LoTW ist fehlgeschlagen: %1.',
+    lotw_near: 'Zu prüfende QSOs: %1. LoTW hat mit derselben Station einen anderen, zeitlich nahen Eintrag, der keines Ihrer QSOs ist.',
+    lotw_near_pair: '%1: bei Ihnen %2, bei LoTW %3',
+    lotw_near_more: 'und %1 weitere',
+    lotw_near_note: 'Ist es dasselbe QSO, geht es als zweiter Eintrag an LoTW.',
+    lotw_cannot_delete: 'Was an LoTW gesendet ist, lässt sich dort nicht löschen.',
+    lotw_test_sends_nothing: 'Testmodus: TQSL lädt nichts hoch.',
+    lotw_ask_quiet: 'Für %1 nicht mehr fragen, wenn es höchstens %2 QSOs sind',
+    lotw_send: '%1 senden',
+    lotw_go_on_test: 'Test fortsetzen',
   },
   fr: {
     offline: 'Pas de connexion au programme. Nouvel essai…',
@@ -2442,6 +3072,111 @@ const STRINGS = {
     doubt_contest: "un échange de concours d'un indicatif jamais entendu autrement : hors concours, très probablement, personne n'a envoyé ceci",
     doubt_hash_fox: "un message de DXpédition d'un Fox entendu seulement comme hash : très probablement, personne n'a envoyé ceci",
     set_call: 'Indiquez Mon indicatif et Mon locator dans Réglages.',
+    lotw_title: 'LoTW : votre réponse est attendue',
+    lotw_request: 'Requête',
+    lotw_idle: 'Aucune requête depuis le démarrage du programme.',
+    lotw_tqsl_not_at_path: "Il n'y a pas de TQSL au chemin indiqué",
+    lotw_tqsl_no_version: "TQSL a été trouvé, mais n'a pas donné sa version",
+    lotw_tqsl_hint: "TQSL est le programme de l'ARRL qui signe un carnet avec le certificat de votre indicatif. Installez-le et obtenez un certificat, ou indiquez ci-dessous où il se trouve.",
+    lotw_find_tip: 'Cherche TQSL et relit ses Station Location. Un chemin tout juste saisi est pris après « OK ».',
+    lotw_callsigns_hint: 'Le programme ne signe que pour les indicatifs cochés. La liste est celle des Station Location de TQSL : chacune a son indicatif et son certificat.',
+    lotw_sign_for: 'Ce programme peut signer pour %1',
+    lotw_callsign: 'Indicatif :',
+    lotw_test_mode: "Mode test (--lotw-test) : tout est fait sauf l'envoi. Rien n'est envoyé à LoTW.",
+    lotw_request_running: 'Demande en cours',
+    lotw_request_last: 'Dernière demande',
+    lotw_of: '%1 sur %2',
+    lotw_stage_report: 'lecture de ce que LoTW détient déjà…',
+    lotw_stage_sign: "TQSL vérifie les QSO, rien n'est envoyé…",
+    lotw_stage_confirm: 'en attente de votre réponse',
+    lotw_stage_upload: 'TQSL signe et envoie à LoTW…',
+    lotw_ended_done: 'Terminé.',
+    lotw_ended_tested: "Essai : tout a été fait sauf l'envoi.",
+    lotw_ended_stopped: 'Arrêté avant tout envoi.',
+    lotw_ended_declined: "Vous avez annulé l'envoi.",
+    lotw_ended_stopped_sending: "Arrêté pendant l'envoi par TQSL : la prochaine demande montrera ce que LoTW a pris.",
+    lotw_ended_unreadable: "La demande de la page du site n'a pas pu être lue.",
+    lotw_ended_not_offered: "La demande venait d'une page à laquelle LoTW n'est pas proposé.",
+    lotw_ended_updating: 'Le programme est en cours de mise à jour.',
+    lotw_ended_busy: 'Une autre demande était en cours.',
+    lotw_ended_fault: 'Le programme a échoué pendant le traitement de la demande.',
+    lotw_ended_not_chosen: 'L\'indicatif n\'est pas coché dans l\'onglet "LoTW".',
+    lotw_ended_no_location: 'TQSL n\'a pas de Station Location "%1" pour cet indicatif, ou ne peut pas la choisir par son nom.',
+    lotw_tqsl_timed_out: "TQSL n'a pas terminé en %1 minutes et a été arrêté.",
+    lotw_tqsl_not_started: "TQSL n'a pas pu être lancé : %1",
+    lotw_tqsl_mismatch: "TQSL a répondu d'une façon que ce programme ne comprend pas : rien n'en est conclu.",
+    lotw_exit_cancelled: "L'opération a été annulée dans TQSL.",
+    lotw_exit_rejected: 'LoTW a rejeté le fichier.',
+    lotw_exit_unexpected_answer: "LoTW a répondu à TQSL quelque chose d'inattendu.",
+    lotw_exit_error: "TQSL a signalé une erreur interne : le plus souvent le certificat de l'indicatif ou la Station Location.",
+    lotw_exit_log_unreadable: "TQSL n'a pas pu lire le log.",
+    lotw_exit_file_unwritable: "TQSL n'a pas pu écrire son fichier.",
+    lotw_exit_not_begun: "TQSL n'a rien signé et n'a nommé aucun QSO : le certificat de l'indicatif n'est pas valide (expiré compris), ou un autre TQSL signe un log en ce moment.",
+    lotw_exit_command: "TQSL n'a pas accepté la commande, ou elle nomme une Station Location que TQSL n'a pas.",
+    lotw_exit_no_connection: "TQSL n'a pas de connexion à LoTW.",
+    lotw_exit_busy: 'TQSL est occupé : un autre programme signe un log en ce moment.',
+    lotw_exit_other: "TQSL s'est terminé avec le code %1.",
+    lotw_exit_abnormal: 'Le système a arrêté TQSL.',
+    lotw_sum_uploaded: 'envoyés : %1',
+    lotw_sum_signed_before: 'déjà signés par ce TQSL : %1',
+    lotw_sum_in_lotw: 'déjà dans LoTW : %1',
+    lotw_sum_confirmed: 'confirmés : %1',
+    lotw_sum_absent: 'pas encore affichés par LoTW : %1',
+    lotw_sum_rejected: 'refusés : %1',
+    lotw_sum_held_back: 'auraient été envoyés : %1',
+    lotw_fail_refused: 'LoTW a répondu : %1',
+    lotw_fail_cut_short: 'la liste de LoTW est arrivée incomplète',
+    lotw_fail_no_password: "le mot de passe de l'identifiant enregistré n'est plus là où il était gardé",
+    lotw_net_timed_out: "LoTW n'a pas répondu à temps",
+    lotw_net_no_connection: 'LoTW est injoignable',
+    lotw_net_status: 'LoTW a répondu avec le statut HTTP %1',
+    lotw_net_too_long: 'la réponse de LoTW est trop longue',
+    lotw_net_other: 'la requête à LoTW a échoué',
+    lotw_tqsl_missing: 'TQSL %1 ou plus récent est introuvable.',
+    lotw_tqsl_old: 'TQSL %1 est trop ancien : il faut %2 ou plus récent.',
+    lotw_tqsl_path: 'Chemin de TQSL :',
+    lotw_tqsl_path_hint: 'vide : le programme le cherche',
+    lotw_look_again: 'Chercher à nouveau',
+    lotw_save_first: 'Enregistrez d\'abord les paramètres avec "OK"',
+    lotw_callsigns: 'Indicatifs pour lesquels signer',
+    lotw_no_locations: 'TQSL n\'a aucune Station Location. Créez-en une dans TQSL et appuyez sur "Chercher à nouveau".',
+    lotw_location_gone: "TQSL n'a plus cette Station Location : choisissez-en une autre.",
+    lotw_callsign_gone: "TQSL n'a plus de Station Location pour cet indicatif",
+    lotw_unnameable: '"%1" : sur cet ordinateur, TQSL n\'accepte pas d\'un programme un nom hors lettres latines, et il a plusieurs Station Locations. Renommez-la dans TQSL en lettres latines et appuyez sur "Chercher à nouveau".',
+    lotw_quiet: 'Ne pas demander avant un envoi de %1 QSO au plus',
+    lotw_login_group: 'Identifiant LoTW (facultatif)',
+    lotw_login_hint: "Avec un identifiant, le programme lit d'abord ce que LoTW détient déjà et ne le renvoie pas. Sans lui, tout ce que ce TQSL n'a pas signé est envoyé.",
+    lotw_login: 'Identifiant :',
+    lotw_password_saved: 'enregistré',
+    lotw_kept_system: 'Le mot de passe est dans le trousseau du système, pas dans le fichier des paramètres.',
+    lotw_kept_memory: "Le mot de passe n'est gardé que jusqu'à la fermeture du programme : le système n'a pas de trousseau.",
+    lotw_no_password: "Aucun mot de passe n'est enregistré pour cet identifiant.",
+    lotw_password_needs_login: "Sans identifiant, le mot de passe n'est pas gardé : saisissez l'identifiant.",
+    lotw_check_login: "Vérifier l'identifiant",
+    lotw_login_checking: 'interrogation de LoTW…',
+    lotw_login_accepted: "LoTW a accepté l'identifiant et le mot de passe.",
+    lotw_ask_title: 'Envoyer à LoTW ?',
+    lotw_ask_title_test: 'Essai LoTW',
+    lotw_ask_count: 'QSO à signer et envoyer :',
+    lotw_ask_days: 'Jours :',
+    lotw_ask_modes: 'Modes :',
+    lotw_ask_not_sent: 'Non envoyé :',
+    lotw_ask_other_time: 'dont avec une autre heure : %1',
+    lotw_ask_refused_why: 'la page du log sur le site dira pourquoi',
+    lotw_compared_yes: "Comparé avec LoTW : ce qu'il détient déjà n'est pas envoyé.",
+    lotw_compared_no_login: "Aucun identifiant LoTW n'est enregistré, donc rien n'a été comparé avec LoTW.",
+    lotw_compared_rest: "Tout ce que ce TQSL n'a pas encore signé part, y compris ce qui a déjà été envoyé depuis un autre programme.",
+    lotw_compared_nothing: "LoTW n'a listé aucun QSO de %1 pour ces jours, alors que le site en a certains comme envoyés. Cela arrive quand LoTW n'a pas encore traité ce qui a été envoyé, ou quand l'identifiant LoTW est celui d'un autre compte que celui du certificat de cet indicatif.",
+    lotw_not_compared: 'La comparaison avec LoTW a échoué : %1.',
+    lotw_near: "QSO à vérifier : %1. LoTW détient avec la même station un autre enregistrement proche dans le temps, qui n'est aucun des vôtres.",
+    lotw_near_pair: '%1 : le vôtre %2, celui de LoTW %3',
+    lotw_near_more: 'et %1 de plus',
+    lotw_near_note: "S'il s'agit du même QSO, il part vers LoTW comme un second enregistrement.",
+    lotw_cannot_delete: 'Ce qui est envoyé à LoTW ne peut pas en être supprimé.',
+    lotw_test_sends_nothing: "Mode test : TQSL n'enverra rien.",
+    lotw_ask_quiet: 'Ne plus demander pour %1 quand il y a %2 QSO au plus',
+    lotw_send: 'Envoyer %1',
+    lotw_go_on_test: "Poursuivre l'essai",
   },
   pl: {
     offline: 'Brak połączenia z programem. Ponawiam próbę…',
@@ -2789,6 +3524,111 @@ const STRINGS = {
     doubt_contest: 'wymiana z zawodów od znaku niesłyszanego inaczej: poza zawodami najpewniej nikt tego nie nadał',
     doubt_hash_fox: 'wiadomość DXpedycji od Foxa słyszanego tylko jako hash: najpewniej nikt tego nie nadał',
     set_call: 'Podaj Mój znak i Mój lokator w Ustawieniach.',
+    lotw_title: 'LoTW: czeka na Twoją odpowiedź',
+    lotw_request: 'Żądanie',
+    lotw_idle: 'Od uruchomienia programu nie było żądań.',
+    lotw_tqsl_not_at_path: 'Pod podaną ścieżką nie ma TQSL',
+    lotw_tqsl_no_version: 'Znaleziono TQSL, ale nie podał swojej wersji',
+    lotw_tqsl_hint: 'TQSL to program ARRL, który podpisuje dziennik certyfikatem Twojego znaku. Zainstaluj go i uzyskaj certyfikat albo wskaż poniżej, gdzie się znajduje.',
+    lotw_find_tip: 'Szuka TQSL i czyta na nowo jego Station Location. Dopiero co wpisana ścieżka jest brana po „OK”.',
+    lotw_callsigns_hint: 'Program podpisuje tylko dla zaznaczonych znaków. Lista to Station Location z TQSL: każda ma swój znak i swój certyfikat.',
+    lotw_sign_for: 'Ten program może podpisywać dla %1',
+    lotw_callsign: 'Znak:',
+    lotw_test_mode: 'Tryb próbny (--lotw-test): wszystko oprócz wysyłania. Do LoTW nic nie trafia.',
+    lotw_request_running: 'Żądanie w toku',
+    lotw_request_last: 'Ostatnie żądanie',
+    lotw_of: '%1 z %2',
+    lotw_stage_report: 'odczytuję, co LoTW już ma…',
+    lotw_stage_sign: 'TQSL sprawdza QSO, nic nie jest wysyłane…',
+    lotw_stage_confirm: 'czekam na odpowiedź',
+    lotw_stage_upload: 'TQSL podpisuje i wysyła do LoTW…',
+    lotw_ended_done: 'Gotowe.',
+    lotw_ended_tested: 'Próba: wykonano wszystko oprócz wysyłania.',
+    lotw_ended_stopped: 'Zatrzymano, zanim cokolwiek wysłano.',
+    lotw_ended_declined: 'Wysyłanie anulowano.',
+    lotw_ended_stopped_sending: 'Zatrzymano, gdy TQSL już wysyłał: następne żądanie pokaże, co LoTW przyjął.',
+    lotw_ended_unreadable: 'Nie udało się odczytać żądania strony serwisu.',
+    lotw_ended_not_offered: 'Żądanie przyszło ze strony, której LoTW nie jest oferowany.',
+    lotw_ended_updating: 'Program jest aktualizowany.',
+    lotw_ended_busy: 'Trwało inne żądanie.',
+    lotw_ended_fault: 'Program zawiódł podczas obsługi żądania.',
+    lotw_ended_not_chosen: 'Znak nie jest zaznaczony na karcie "LoTW".',
+    lotw_ended_no_location: 'TQSL nie ma Station Location "%1" dla tego znaku albo nie może jej wybrać po nazwie.',
+    lotw_tqsl_timed_out: 'TQSL nie skończył w %1 minut i został zamknięty.',
+    lotw_tqsl_not_started: 'Nie udało się uruchomić TQSL: %1',
+    lotw_tqsl_mismatch: 'TQSL odpowiedział w sposób, którego ten program nie rozumie: nic z tego nie wynika.',
+    lotw_exit_cancelled: 'Operację anulowano w TQSL.',
+    lotw_exit_rejected: 'LoTW odrzucił plik.',
+    lotw_exit_unexpected_answer: 'LoTW odpowiedział TQSL czymś nieoczekiwanym.',
+    lotw_exit_error: 'TQSL zgłosił własny błąd: najczęściej certyfikat znaku lub Station Location.',
+    lotw_exit_log_unreadable: 'TQSL nie mógł odczytać logu.',
+    lotw_exit_file_unwritable: 'TQSL nie mógł zapisać swojego pliku.',
+    lotw_exit_not_begun: 'TQSL niczego nie podpisał i nie wskazał żadnego QSO: certyfikat znaku jest nieważny (także wygasły) albo inny TQSL właśnie podpisuje log.',
+    lotw_exit_command: 'TQSL nie przyjął polecenia albo wskazuje ono Station Location, której TQSL nie ma.',
+    lotw_exit_no_connection: 'TQSL nie ma połączenia z LoTW.',
+    lotw_exit_busy: 'TQSL jest zajęty: inny program właśnie podpisuje log.',
+    lotw_exit_other: 'TQSL zakończył się kodem %1.',
+    lotw_exit_abnormal: 'System zakończył TQSL.',
+    lotw_sum_uploaded: 'wysłano: %1',
+    lotw_sum_signed_before: 'podpisane wcześniej przez ten TQSL: %1',
+    lotw_sum_in_lotw: 'już w LoTW: %1',
+    lotw_sum_confirmed: 'potwierdzone: %1',
+    lotw_sum_absent: 'LoTW jeszcze nie pokazuje: %1',
+    lotw_sum_rejected: 'odrzucone: %1',
+    lotw_sum_held_back: 'zostałoby wysłane: %1',
+    lotw_fail_refused: 'LoTW odpowiedział: %1',
+    lotw_fail_cut_short: 'lista z LoTW przyszła niepełna',
+    lotw_fail_no_password: 'hasła zapisanego loginu nie ma tam, gdzie było przechowywane',
+    lotw_net_timed_out: 'LoTW nie odpowiedział na czas',
+    lotw_net_no_connection: 'nie udało się połączyć z LoTW',
+    lotw_net_status: 'LoTW odpowiedział statusem HTTP %1',
+    lotw_net_too_long: 'odpowiedź LoTW jest za długa',
+    lotw_net_other: 'zapytanie do LoTW nie powiodło się',
+    lotw_tqsl_missing: 'Nie znaleziono TQSL %1 lub nowszego.',
+    lotw_tqsl_old: 'TQSL %1 jest za stary: potrzebny %2 lub nowszy.',
+    lotw_tqsl_path: 'Ścieżka do TQSL:',
+    lotw_tqsl_path_hint: 'puste: program szuka sam',
+    lotw_look_again: 'Szukaj ponownie',
+    lotw_save_first: 'Najpierw zapisz ustawienia przyciskiem "OK"',
+    lotw_callsigns: 'Znaki, dla których podpisywać',
+    lotw_no_locations: 'TQSL nie ma żadnej Station Location. Utwórz ją w TQSL i naciśnij "Szukaj ponownie".',
+    lotw_location_gone: 'TQSL nie ma już tej Station Location: wybierz inną.',
+    lotw_callsign_gone: 'TQSL nie ma już Station Location dla tego znaku',
+    lotw_unnameable: '"%1": TQSL na tym komputerze nie przyjmuje od programów nazw spoza alfabetu łacińskiego, a ma kilka Station Location. Zmień jej nazwę w TQSL na łacińską i naciśnij "Szukaj ponownie".',
+    lotw_quiet: 'Nie pytaj przed wysłaniem najwyżej %1 QSO',
+    lotw_login_group: 'Login LoTW (opcjonalnie)',
+    lotw_login_hint: 'Z loginem program najpierw odczytuje, co LoTW już ma, i nie wysyła tego ponownie. Bez niego idzie wszystko, czego ten TQSL jeszcze nie podpisał.',
+    lotw_login: 'Login:',
+    lotw_password_saved: 'zapisane',
+    lotw_kept_system: 'Hasło jest w systemowym magazynie haseł, nie w pliku ustawień.',
+    lotw_kept_memory: 'Hasło jest trzymane tylko do zamknięcia programu: system nie ma magazynu haseł.',
+    lotw_no_password: 'Dla tego loginu nie zapisano hasła.',
+    lotw_password_needs_login: 'Bez loginu hasło nie jest zapisywane: wpisz login.',
+    lotw_check_login: 'Sprawdź login',
+    lotw_login_checking: 'pytam LoTW…',
+    lotw_login_accepted: 'LoTW przyjął login i hasło.',
+    lotw_ask_title: 'Wysłać do LoTW?',
+    lotw_ask_title_test: 'Próba LoTW',
+    lotw_ask_count: 'QSO do podpisania i wysłania:',
+    lotw_ask_days: 'Dni:',
+    lotw_ask_modes: 'Emisje:',
+    lotw_ask_not_sent: 'Nie jest wysyłane:',
+    lotw_ask_other_time: 'z tego z innym czasem: %1',
+    lotw_ask_refused_why: 'strona logu w serwisie pokaże dlaczego',
+    lotw_compared_yes: 'Porównano z LoTW: tego, co już tam jest, nie wysyłam.',
+    lotw_compared_no_login: 'Nie zapisano loginu LoTW, więc niczego nie porównano z LoTW.',
+    lotw_compared_rest: 'Idzie wszystko, czego ten TQSL jeszcze nie podpisał, także to, co wcześniej wysłano z innego programu.',
+    lotw_compared_nothing: 'LoTW nie pokazał żadnego QSO %1 z tych dni, choć serwis ma część z nich jako wysłane. Tak bywa, gdy LoTW jeszcze nie przetworzył wysłanych, albo gdy login LoTW należy do innego konta niż to z certyfikatem tego znaku.',
+    lotw_not_compared: 'Porównanie z LoTW nie powiodło się: %1.',
+    lotw_near: 'QSO do sprawdzenia: %1. LoTW ma z tą samą stacją inny rekord, bliski w czasie, którego nie ma wśród Twoich.',
+    lotw_near_pair: '%1: u Ciebie %2, w LoTW %3',
+    lotw_near_more: 'i jeszcze %1',
+    lotw_near_note: 'Jeśli to to samo QSO, trafi do LoTW jako drugi rekord.',
+    lotw_cannot_delete: 'Tego, co wysłano do LoTW, nie da się stamtąd usunąć.',
+    lotw_test_sends_nothing: 'Tryb próbny: TQSL niczego nie wyśle.',
+    lotw_ask_quiet: 'Nie pytaj więcej dla %1, gdy QSO jest najwyżej %2',
+    lotw_send: 'Wyślij %1',
+    lotw_go_on_test: 'Kontynuuj próbę',
   },
   nl: {
     offline: 'Geen verbinding met het programma. Nieuwe poging…',
@@ -3136,6 +3976,111 @@ const STRINGS = {
     doubt_contest: 'een contestuitwisseling van een verder niet gehoorde call: buiten een contest heeft hoogstwaarschijnlijk niemand dit gezonden',
     doubt_hash_fox: 'een DXpeditiebericht van een Fox die alleen als hash is gehoord: hoogstwaarschijnlijk heeft niemand dit gezonden',
     set_call: 'Vul Mijn call en Mijn locator in bij Instellingen.',
+    lotw_title: 'LoTW: uw antwoord wordt verwacht',
+    lotw_request: 'Verzoek',
+    lotw_idle: 'Geen verzoek sinds het programma is gestart.',
+    lotw_tqsl_not_at_path: 'Op het opgegeven pad staat geen TQSL',
+    lotw_tqsl_no_version: 'TQSL is gevonden, maar noemde zijn versie niet',
+    lotw_tqsl_hint: 'TQSL is het programma van de ARRL dat een log ondertekent met het certificaat van uw call. Installeer het en vraag een certificaat aan, of geef hieronder op waar het staat.',
+    lotw_find_tip: 'Zoekt TQSL en leest zijn Station Locations opnieuw. Een zojuist getypt pad geldt na “OK”.',
+    lotw_callsigns_hint: 'Het programma ondertekent alleen voor de aangevinkte calls. De lijst bestaat uit de Station Locations van TQSL: elk heeft een eigen call en certificaat.',
+    lotw_sign_for: 'Dit programma mag ondertekenen voor %1',
+    lotw_callsign: 'Roepletters:',
+    lotw_test_mode: 'Testmodus (--lotw-test): alles behalve het uploaden. Er wordt niets naar LoTW gestuurd.',
+    lotw_request_running: 'Verzoek in behandeling',
+    lotw_request_last: 'Laatste verzoek',
+    lotw_of: '%1 van %2',
+    lotw_stage_report: 'lezen wat LoTW al heeft…',
+    lotw_stage_sign: "TQSL controleert de QSO's, er wordt niets verzonden…",
+    lotw_stage_confirm: 'wacht op uw antwoord',
+    lotw_stage_upload: 'TQSL ondertekent en uploadt naar LoTW…',
+    lotw_ended_done: 'Klaar.',
+    lotw_ended_tested: 'Testrun: alles behalve het uploaden is gedaan.',
+    lotw_ended_stopped: 'Gestopt voordat er iets was verzonden.',
+    lotw_ended_declined: 'U hebt het uploaden geannuleerd.',
+    lotw_ended_stopped_sending: 'Gestopt terwijl TQSL uploadde: het volgende verzoek toont wat LoTW heeft aangenomen.',
+    lotw_ended_unreadable: 'Het verzoek van de pagina van de site kon niet worden gelezen.',
+    lotw_ended_not_offered: 'Het verzoek kwam van een pagina waaraan LoTW niet wordt aangeboden.',
+    lotw_ended_updating: 'Het programma wordt bijgewerkt.',
+    lotw_ended_busy: 'Er liep al een ander verzoek.',
+    lotw_ended_fault: 'Het programma is mislukt tijdens het verwerken van het verzoek.',
+    lotw_ended_not_chosen: 'De roepletters zijn niet aangevinkt op het tabblad "LoTW".',
+    lotw_ended_no_location: 'TQSL heeft geen Station Location "%1" voor deze roepletters, of kan die niet op naam kiezen.',
+    lotw_tqsl_timed_out: 'TQSL was na %1 minuten niet klaar en is beëindigd.',
+    lotw_tqsl_not_started: 'TQSL kon niet worden gestart: %1',
+    lotw_tqsl_mismatch: 'TQSL antwoordde op een manier die dit programma niet begrijpt: er wordt niets uit afgeleid.',
+    lotw_exit_cancelled: 'De bewerking is in TQSL geannuleerd.',
+    lotw_exit_rejected: 'LoTW heeft het bestand geweigerd.',
+    lotw_exit_unexpected_answer: 'LoTW gaf TQSL een onverwacht antwoord.',
+    lotw_exit_error: 'TQSL meldde een eigen fout: meestal het certificaat van de roepletters of de Station Location.',
+    lotw_exit_log_unreadable: 'TQSL kon het log niet lezen.',
+    lotw_exit_file_unwritable: 'TQSL kon zijn bestand niet schrijven.',
+    lotw_exit_not_begun: 'TQSL heeft niets ondertekend en geen QSO genoemd: het certificaat van de roepletters is niet geldig (ook als het verlopen is), of een andere TQSL ondertekent nu een log.',
+    lotw_exit_command: 'TQSL accepteerde de opdracht niet, of die noemt een Station Location die TQSL niet heeft.',
+    lotw_exit_no_connection: 'TQSL heeft geen verbinding met LoTW.',
+    lotw_exit_busy: 'TQSL is bezet: een ander programma ondertekent nu een log.',
+    lotw_exit_other: 'TQSL eindigde met code %1.',
+    lotw_exit_abnormal: 'Het systeem heeft TQSL beëindigd.',
+    lotw_sum_uploaded: 'geüpload: %1',
+    lotw_sum_signed_before: 'eerder door deze TQSL ondertekend: %1',
+    lotw_sum_in_lotw: 'al in LoTW: %1',
+    lotw_sum_confirmed: 'bevestigd: %1',
+    lotw_sum_absent: 'nog niet door LoTW getoond: %1',
+    lotw_sum_rejected: 'geweigerd: %1',
+    lotw_sum_held_back: 'zouden zijn geüpload: %1',
+    lotw_fail_refused: 'LoTW antwoordde: %1',
+    lotw_fail_cut_short: 'de lijst van LoTW kwam onvolledig aan',
+    lotw_fail_no_password: 'het wachtwoord van de opgeslagen login is niet meer waar het werd bewaard',
+    lotw_net_timed_out: 'LoTW antwoordde niet op tijd',
+    lotw_net_no_connection: 'LoTW was niet bereikbaar',
+    lotw_net_status: 'LoTW antwoordde met HTTP-status %1',
+    lotw_net_too_long: 'het antwoord van LoTW is te lang',
+    lotw_net_other: 'het verzoek aan LoTW is mislukt',
+    lotw_tqsl_missing: 'TQSL %1 of nieuwer is niet gevonden.',
+    lotw_tqsl_old: 'TQSL %1 is te oud: %2 of nieuwer is nodig.',
+    lotw_tqsl_path: 'Pad naar TQSL:',
+    lotw_tqsl_path_hint: 'leeg: het programma zoekt zelf',
+    lotw_look_again: 'Opnieuw zoeken',
+    lotw_save_first: 'Sla eerst de instellingen op met "OK"',
+    lotw_callsigns: 'Roepletters waarvoor wordt ondertekend',
+    lotw_no_locations: 'TQSL heeft geen Station Location. Maak er een in TQSL en druk op "Opnieuw zoeken".',
+    lotw_location_gone: 'TQSL heeft deze Station Location niet meer: kies een andere.',
+    lotw_callsign_gone: 'TQSL heeft geen Station Location meer voor deze roepletters',
+    lotw_unnameable: '"%1": TQSL neemt op deze computer van een programma geen naam buiten Latijnse letters aan, en het heeft meerdere Station Locations. Hernoem haar in TQSL met Latijnse letters en druk op "Opnieuw zoeken".',
+    lotw_quiet: "Niet vragen vóór een upload van hoogstens %1 QSO's",
+    lotw_login_group: 'LoTW-login (optioneel)',
+    lotw_login_hint: 'Met een login leest het programma eerst wat LoTW al heeft en stuurt dat niet nog eens. Zonder login gaat alles wat deze TQSL nog niet heeft ondertekend.',
+    lotw_login: 'Login:',
+    lotw_password_saved: 'opgeslagen',
+    lotw_kept_system: 'Het wachtwoord staat in de wachtwoordopslag van het systeem, niet in het instellingenbestand.',
+    lotw_kept_memory: 'Het wachtwoord blijft alleen tot het programma sluit: het systeem heeft geen wachtwoordopslag.',
+    lotw_no_password: 'Voor deze login is geen wachtwoord opgeslagen.',
+    lotw_password_needs_login: 'Zonder login wordt geen wachtwoord bewaard: vul de login in.',
+    lotw_check_login: 'Login controleren',
+    lotw_login_checking: 'LoTW wordt gevraagd…',
+    lotw_login_accepted: 'LoTW heeft login en wachtwoord aangenomen.',
+    lotw_ask_title: 'Naar LoTW sturen?',
+    lotw_ask_title_test: 'LoTW-testrun',
+    lotw_ask_count: "QSO's om te ondertekenen en uploaden:",
+    lotw_ask_days: 'Dagen:',
+    lotw_ask_modes: 'Modes:',
+    lotw_ask_not_sent: 'Wordt niet geüpload:',
+    lotw_ask_other_time: 'waarvan met een andere tijd: %1',
+    lotw_ask_refused_why: 'de logpagina van de site toont waarom',
+    lotw_compared_yes: 'Vergeleken met LoTW: wat het al heeft, wordt niet verzonden.',
+    lotw_compared_no_login: 'Er is geen LoTW-login opgeslagen, dus er is niets met LoTW vergeleken.',
+    lotw_compared_rest: 'Alles wat deze TQSL nog niet heeft ondertekend gaat mee, ook wat eerder vanuit een ander programma is verzonden.',
+    lotw_compared_nothing: 'LoTW toonde geen enkel QSO van %1 voor deze dagen, hoewel de site er enkele als verzonden heeft. Dat gebeurt als LoTW het verzondene nog niet heeft verwerkt, of als de LoTW-login van een ander account is dan dat met het certificaat van deze roepletters.',
+    lotw_not_compared: 'Vergelijken met LoTW is mislukt: %1.',
+    lotw_near: "Te controleren QSO's: %1. LoTW heeft met hetzelfde station een ander record dicht in de tijd, dat geen van de uwe is.",
+    lotw_near_pair: '%1: bij u %2, bij LoTW %3',
+    lotw_near_more: 'en nog %1',
+    lotw_near_note: 'Is het hetzelfde QSO, dan gaat het als tweede record naar LoTW.',
+    lotw_cannot_delete: 'Wat naar LoTW is gestuurd, kan daar niet worden verwijderd.',
+    lotw_test_sends_nothing: 'Testmodus: TQSL uploadt niets.',
+    lotw_ask_quiet: "Niet meer vragen voor %1 bij hoogstens %2 QSO's",
+    lotw_send: '%1 verzenden',
+    lotw_go_on_test: 'Doorgaan met de test',
   },
 };
 
@@ -3182,7 +4127,8 @@ function connect() {
   ws.onmessage = (m) => {
     if (typeof m.data !== 'string') { spectrumLine(new Uint8Array(m.data)); return; }
     const msg = JSON.parse(m.data);
-    if (msg && msg.view) { view = msg.view; renderAll(); return; }
+    // A view anew: an answer that did not reach the engine is asked for again.
+    if (msg && msg.view) { if (view) keepLotwQuiet(msg.view.settings); view = msg.view; lotwAnswered = null; renderAll(); return; }
     if (view) event(msg);
   };
   ws.onclose = () => {
@@ -3228,7 +4174,7 @@ function event(msg) {
       view.rx_frequency = [];
       renderAll();
       break;
-    case 'settings': view.settings = data; renderSettings(); renderRig(); renderPwr(); renderHeardBy(); break;
+    case 'settings': keepLotwQuiet(data); view.settings = data; renderSettings(); renderRig(); renderPwr(); renderHeardBy(); renderLotwTab(); break;
     case 'devices': view.devices = data; fillDevices(); break;
     case 'listening': view.listening = data; renderListening(); break;
     case 'period': view.period = data; break;
@@ -3280,6 +4226,7 @@ function event(msg) {
     case 'clock': view.clock = data; renderClock(); break;
     case 'qrz': view.qrz = data; renderQrz(); break;
     case 'heard_by': view.heard_by = data; renderHeardBy(); break;
+    case 'lotw': view.lotw = data; renderLotw(); break;
     // As `View::apply`: the colours of a callsign for the same decodes replace those it had;
     // "CLEARALL!" takes all away, and those of a period alone go when it is long gone.
     case 'highlight':
@@ -3881,14 +4828,17 @@ function sendWaterfall(change) {
 
 // ---------------------------------------------------------------- the controls
 
-// The window's title: the program, its version, and who made it.
+// The window's title: the program, its version, and who made it. While the operator is asked
+// before an upload to LoTW, that first: the button was pressed on the site's page, in another
+// tab of the browser, and this is how this tab says the question waits here.
 function entitle() {
-  document.title = `FT Station ${view.version} by UR3PKI`;
+  const title = `FT Station ${view.version} by UR3PKI`;
+  document.title = view.lotw.question ? `${t('lotw_title')} · ${title}` : title;
 }
 
 function renderAll() {
-  entitle();
   renderSettings();
+  renderLotw();
   renderListening();
   renderWindows();
   renderLevel();
@@ -5340,11 +6290,15 @@ function openSettings() {
   renderCountries();
   $('settings-lang').value = lang;
   $('qrz-password').value = '';
+  $('lotw-password').value = '';
+  lotwStations = structuredClone(s.lotw.stations);
   $('config-dir').textContent = t('config_dir', view.config_dir);
   const sep = view.config_dir.includes('\\') ? '\\' : '/';
   $('save-dir').placeholder = view.config_dir + sep + 'save';
   $('settings-dialog').showModal();
   renderRadio();
+  renderLotwStations();
+  renderLotwTab();
 }
 
 // The settings as the dialog has them.
@@ -5370,6 +6324,7 @@ function formSettings() {
   Object.assign(s.filter, lists);
   s.alerts.enabled = $('enable-alerts').getAttribute('aria-pressed') === 'true';
   s.alerts.sounds = [...document.querySelectorAll('#set-alerts input[data-sound]:checked')].map((box) => box.dataset.sound);
+  s.lotw.stations = structuredClone(lotwStations);
   return s;
 }
 
@@ -5383,7 +6338,392 @@ function saveSettings() {
   const password = $('qrz-password').value;
   if (password) send({ qrz_password: password });
   $('qrz-password').value = '';
+  // After the settings: the engine keeps a LoTW password for the login they name.
+  const lotwPassword = $('lotw-password').value;
+  if (lotwPassword && s.lotw.login) send({ lotw_password: lotwPassword });
+  $('lotw-password').value = '';
   setLang(s.lang);
+}
+
+// ---------------------------------------------------------------- LoTW
+
+// The callsigns of the "LoTW" tab as the dialog has them (`settings.lotw.stations`), and what
+// they were last drawn from: the Station Locations of TQSL, in the language of the page.
+let lotwStations = [];
+let lotwLocationsShown = null;
+const lotwLocations = () => lang + JSON.stringify(view.lotw.tqsl.locations);
+// The request whose question the dialog shows, and the one this page has answered: the engine
+// may show a question a moment longer than it took the answer.
+let lotwAsked = null;
+let lotwAnswered = null;
+
+// A text with the engine's values in it. They are put in as they are: words of TQSL or of
+// LoTW are not read as a pattern.
+const put = (key, ...values) => values.reduce((text, value, i) => text.split('%' + (i + 1)).join(String(value)), t(key));
+
+// A value of the engine's that is a name, or a name with what it carries: "yes", {failed: …}.
+const variant = (value) => (typeof value === 'string' ? [value, null] : Object.entries(value)[0]);
+
+// Seconds since 1970 as a day and as a minute, UTC.
+const lotwDay = (seconds) => new Date(seconds * 1000).toISOString().slice(0, 10);
+const lotwMinute = (seconds) => new Date(seconds * 1000).toISOString().slice(0, 16).replace('T', ' ');
+
+// Why LoTW was not reached.
+function lotwNetwork(network) {
+  const [kind, status] = variant(network);
+  return put('lotw_net_' + kind, status);
+}
+
+// Why a request could not be compared with what LoTW holds.
+function lotwFailure(failure) {
+  const [kind, with_] = variant(failure);
+  return kind === 'network' ? lotwNetwork(with_) : put('lotw_fail_' + kind, with_);
+}
+
+// What a callsign is signed with, as TQSL writes it in every language.
+const LOTW_LOCATION = 'Station Location:';
+
+// The oldest TQSL that will do, as the engine has it: `2.8`.
+const lotwOldest = () => view.lotw.limits.tqsl_oldest.join('.');
+
+// Why TQSL did not do what it was asked, and TQSL's own last words, where it failed with any.
+// What an exit code means is the engine's to say (`exit`, its word for the code): the
+// sentence is looked up by that word.
+function lotwTqsl(failure, exit) {
+  const [kind, with_] = variant(failure);
+  if (kind === 'timed_out') return [put('lotw_tqsl_timed_out', Math.floor(view.lotw.limits.tqsl_run_seconds / 60))];
+  if (kind === 'not_started') return [put('lotw_tqsl_not_started', with_)];
+  if (kind !== 'ended') return [t('lotw_tqsl_' + kind)];
+  return [put('lotw_exit_' + exit, with_.code), with_.said.trim()];
+}
+
+// How a request ended, as a sentence; how it is to be read, 'ok', 'warning' or 'error'; and
+// what TQSL said last, when it is TQSL that failed.
+function lotwEnding(last) {
+  const [kind, with_] = variant(last.ending);
+  switch (kind) {
+    case 'done':
+    case 'tested': {
+      const head = t('lotw_ended_' + kind);
+      if (!with_.note) return [head, 'ok'];
+      const [note, why] = variant(with_.note);
+      const said = note === 'failed'
+        ? put('lotw_not_compared', lotwFailure(why))
+        : put('lotw_compared_nothing', last.station ?? '');
+      return [`${head} ${said}`, 'warning'];
+    }
+    case 'stopped':
+    case 'declined':
+    case 'stopped_sending': return [t('lotw_ended_' + kind), 'warning'];
+    // With the engine's word for what is wrong with the request.
+    case 'unreadable': return [`${t('lotw_ended_unreadable')} (${with_})`, 'error'];
+    case 'no_tqsl': return [put('lotw_tqsl_missing', lotwOldest()), 'error'];
+    case 'no_location': return [put('lotw_ended_no_location', with_.name), 'error'];
+    case 'not_compared': return [put('lotw_not_compared', lotwFailure(with_)), 'error'];
+    case 'no_login': return [t('lotw_compared_no_login'), 'error'];
+    case 'tqsl': {
+      const [sentence, said] = lotwTqsl(with_, last.exit);
+      return [sentence, 'error', said];
+    }
+    default: return [t('lotw_ended_' + kind), 'error'];
+  }
+}
+
+// How the last request ended, in lines: the callsign and the ending, TQSL's own words as it
+// wrote them, the numbers that are not nought.
+function lotwSummary(last) {
+  const [ending, level, said] = lotwEnding(last);
+  const counts = ['uploaded', 'held_back', 'signed_before', 'in_lotw', 'confirmed', 'absent', 'rejected']
+    .filter((name) => last[name] > 0)
+    .map((name) => put('lotw_sum_' + name, last[name]));
+  const station = last.station ? `${last.station}: ` : '';
+  const summary = [station + ending, said, counts.join(', ')].filter(Boolean).join('\n');
+  return [summary, level === 'ok' && last.rejected > 0 ? 'warning' : level];
+}
+
+// TQSL's Station Locations by callsign, in TQSL's order.
+function lotwCalls() {
+  const calls = [];
+  for (const location of view.lotw.tqsl.locations) {
+    const found = calls.find(([call]) => call === location.call);
+    if (found) found[1].push(location);
+    else calls.push([location.call, [location]]);
+  }
+  return calls;
+}
+
+function lotwNote(text) {
+  const p = document.createElement('p');
+  p.className = 'hint warning';
+  p.textContent = text;
+  return p;
+}
+
+// A box to tick with its words, for the callsign and the thing it sets.
+function lotwBox(call, role, checked, words) {
+  const label = document.createElement('label');
+  const box = document.createElement('input');
+  box.type = 'checkbox';
+  box.checked = checked;
+  box.dataset.call = call;
+  box.dataset.role = role;
+  label.append(box, words);
+  return [label, box];
+}
+
+// One callsign of TQSL's: the box that lets the program sign for it, the Station Location it is
+// signed with, and whether a small request goes unasked. A ticked callsign always has the name
+// of its location, also when TQSL has one only: a request is looked up by both.
+function lotwCallsign(call, locations) {
+  const li = document.createElement('li');
+  const nameable = locations.filter((l) => l.choice !== 'unnameable');
+  const station = lotwStations.find((s) => s.callsign === call);
+  const name = cell(call, 'call');
+  const [label, box] = lotwBox(call, 'sign', !!station, name);
+  box.setAttribute('aria-label', put('lotw_sign_for', call));
+  box.disabled = !station && nameable.length === 0;
+  if (!station) label.append(cell(locations.map((l) => l.name).join(', '), 'hint'));
+  li.append(label);
+  if (station) {
+    const known = nameable.some((l) => l.name === station.location);
+    const chosen = document.createElement('div');
+    chosen.className = 'lotw-station';
+    const row = document.createElement('label');
+    row.append(LOTW_LOCATION + ' ');
+    if (nameable.length > 1 || !known) {
+      const select = document.createElement('select');
+      select.dataset.call = call;
+      select.dataset.role = 'location';
+      // The one saved that TQSL no longer has stays, as it is, until another is chosen.
+      if (!known) select.append(new Option(station.location, station.location, true, true));
+      for (const l of nameable) select.append(new Option(l.name, l.name, false, known && l.name === station.location));
+      row.append(select);
+    } else row.append(cell(station.location, 'call'));
+    chosen.append(row);
+    if (!known) chosen.append(lotwNote(t('lotw_location_gone')));
+    chosen.append(lotwBox(call, 'quiet', station.quiet, put('lotw_quiet', view.lotw.limits.quiet_batch))[0]);
+    li.append(chosen);
+  }
+  for (const l of locations) if (l.choice === 'unnameable') li.append(lotwNote(put('lotw_unnameable', l.name)));
+  return li;
+}
+
+function renderLotwStations() {
+  const calls = lotwCalls();
+  lotwLocationsShown = lotwLocations();
+  const rows = calls.map(([call, locations]) => lotwCallsign(call, locations));
+  // Chosen before, and TQSL has no Station Location for them now: shown, to be unticked.
+  for (const station of lotwStations.filter((s) => !calls.some(([call]) => call === s.callsign))) {
+    const li = document.createElement('li');
+    li.append(lotwBox(station.callsign, 'sign', true, cell(station.callsign, 'call'))[0], lotwNote(t('lotw_callsign_gone')));
+    rows.push(li);
+  }
+  $('lotw-stations').replaceChildren(...rows);
+  $('lotw-no-locations').hidden = rows.length > 0;
+}
+
+// A box ticked or a Station Location chosen on the tab.
+function setLotwStation(el) {
+  const { call, role } = el.dataset;
+  const station = lotwStations.find((s) => s.callsign === call);
+  if (role === 'sign') {
+    lotwStations = lotwStations.filter((s) => s.callsign !== call);
+    const first = view.lotw.tqsl.locations.find((l) => l.call === call && l.choice !== 'unnameable');
+    if (el.checked && first) lotwStations.push({ callsign: call, location: first.name, quiet: false });
+  } else if (station && role === 'location') station.location = el.value;
+  else if (station && role === 'quiet') station.quiet = el.checked;
+  renderLotwStations();
+  // The list is drawn anew: what was just set keeps the keyboard.
+  const drawn = [...$('lotw-stations').querySelectorAll('[data-role]')];
+  drawn.find((d) => d.dataset.call === call && d.dataset.role === role)?.focus();
+}
+
+// The "LoTW" tab: what the engine says of TQSL, of the password, of the request in work and of
+// the last one. The fields are the dialog's and are not touched.
+function renderLotwTab() {
+  if (!$('settings-dialog').open) return;
+  const l = view.lotw;
+  const saved = view.settings.lotw;
+  $('lotw-test').hidden = !l.test_only;
+
+  let tqsl;
+  if (!l.tqsl_path) tqsl = saved.tqsl_path ? t('lotw_tqsl_not_at_path') : put('lotw_tqsl_missing', lotwOldest());
+  else if (!l.tqsl.version) tqsl = t('lotw_tqsl_no_version');
+  else tqsl = l.tqsl.usable ? `TQSL ${l.tqsl.version}` : put('lotw_tqsl_old', l.tqsl.version, lotwOldest());
+  $('lotw-tqsl').textContent = l.tqsl_path ? `${tqsl} — ${l.tqsl_path}` : tqsl;
+  $('lotw-tqsl').classList.toggle('warning', !l.tqsl.usable);
+  $('lotw-tqsl-hint').hidden = l.tqsl.usable;
+  $('lotw-tqsl-path').placeholder = t('lotw_tqsl_path_hint');
+  // Drawn anew only when TQSL's list changed: a list that is open is not shut by a request's
+  // progress.
+  if (lotwLocations() !== lotwLocationsShown) renderLotwStations();
+
+  // The password that is kept is the saved login's.
+  const login = $('lotw-login').value.trim();
+  const typed = $('lotw-password').value;
+  const same = login.toLowerCase() === saved.login.toLowerCase();
+  const kept = same && saved.login ? l.password : null;
+  $('lotw-password').placeholder = kept ? t('lotw_password_saved') : '';
+  let said = '';
+  if (typed && !login) said = 'lotw_password_needs_login';
+  else if (kept) said = 'lotw_kept_' + kept;
+  else if (same && saved.login && !typed) said = 'lotw_no_password';
+  $('lotw-kept').textContent = said ? t(said) : '';
+  $('lotw-kept').classList.toggle('warning', said !== 'lotw_kept_system');
+  const [check, why] = l.login_check ? variant(l.login_check) : [null, null];
+  const can = !!kept && !typed && check !== 'checking';
+  $('lotw-check').disabled = !can;
+  $('lotw-check').title = can || check === 'checking' ? '' : t('lotw_save_first');
+  const outcome = $('lotw-check-said');
+  const checked = {
+    checking: () => t('lotw_login_checking'),
+    accepted: () => t('lotw_login_accepted'),
+    refused: () => put('lotw_fail_refused', why),
+    failed: () => lotwNetwork(why),
+    no_password: () => t('lotw_no_password'),
+  };
+  outcome.textContent = check ? checked[check]() : '';
+  outcome.className = { accepted: 'ok', checking: '' }[check] ?? 'error';
+
+  const run = l.run;
+  // The group is named by what it shows, as the window's is.
+  const named = l.last ? 'lotw_request_last' : 'lotw_request';
+  $('g-lotw_request').textContent = t(run ? 'lotw_request_running' : named);
+  $('lotw-run').hidden = !run;
+  if (run) {
+    const stage = run.stage ? t('lotw_stage_' + run.stage) : '…';
+    $('lotw-run-said').textContent = run.station ? `${run.station}: ${stage}` : stage;
+    $('lotw-run-bar').hidden = run.total === 0;
+    $('lotw-run-bar').max = Math.max(1, run.total);
+    $('lotw-run-bar').value = run.done;
+    $('lotw-run-count').textContent = run.total ? put('lotw_of', run.done, run.total) : '';
+  }
+  const last = $('lotw-last');
+  last.hidden = !!run;
+  if (l.last) {
+    const [summary, level] = lotwSummary(l.last);
+    last.textContent = summary;
+    last.className = 'lotw-wide ' + (level === 'ok' ? '' : level);
+  } else {
+    last.textContent = t('lotw_idle');
+    last.className = 'lotw-wide hint';
+  }
+}
+
+// A line of the question: a term and what it is.
+function lotwFact(name, value, cls) {
+  const dt = document.createElement('dt');
+  dt.textContent = name;
+  const dd = document.createElement('dd');
+  dd.textContent = value;
+  if (cls) dd.className = cls;
+  return [dt, dd];
+}
+
+function lotwLine(text) {
+  const p = document.createElement('p');
+  p.textContent = text;
+  return p;
+}
+
+// The question before an upload, in the dialog: all of it is the engine's.
+function fillLotwQuestion(q) {
+  $('lotw-ask-title').textContent = t(q.test_only ? 'lotw_ask_title_test' : 'lotw_ask_title');
+  const [first, last] = [lotwDay(q.first), lotwDay(q.last)];
+  $('lotw-ask-facts').replaceChildren(
+    ...lotwFact(t('lotw_callsign'), q.station, 'call'),
+    ...lotwFact(LOTW_LOCATION, q.location),
+    ...lotwFact(t('lotw_ask_count'), q.count, 'count'),
+    ...lotwFact(t('lotw_ask_days'), first === last ? first : `${first} — ${last}`),
+    ...lotwFact(t('lotw_ask_modes'), q.modes.map(([mode, n]) => `${mode} ${n}`).join(' · ')),
+  );
+
+  const out = [];
+  if (q.in_lotw > 0) {
+    const other = q.other_time > 0 ? ` (${put('lotw_ask_other_time', q.other_time)})` : '';
+    out.push(put('lotw_sum_in_lotw', q.in_lotw) + other);
+  }
+  if (q.signed_before > 0) out.push(put('lotw_sum_signed_before', q.signed_before));
+  if (q.refused > 0) out.push(`${put('lotw_sum_rejected', q.refused)} (${t('lotw_ask_refused_why')})`);
+  $('lotw-ask-left-out').hidden = out.length === 0;
+  $('lotw-ask-left-out-list').replaceChildren(...out.map((line) => {
+    const li = document.createElement('li');
+    li.textContent = line;
+    return li;
+  }));
+
+  const [compared, why] = variant(q.compared);
+  const rest = t('lotw_compared_rest');
+  const said = {
+    yes: () => [t('lotw_compared_yes'), 'ok'],
+    no_login: () => [`${t('lotw_compared_no_login')} ${rest}`, 'warning'],
+    nothing_held: () => [`${put('lotw_compared_nothing', q.station)} ${rest}`, 'warning'],
+    failed: () => [`${put('lotw_not_compared', lotwFailure(why))} ${rest}`, 'error'],
+  }[compared]();
+  $('lotw-ask-compared').textContent = said[0];
+  $('lotw-ask-compared').className = said[1];
+
+  const seen = (s) => `${s.band} ${s.mode} ${lotwMinute(s.at)}`;
+  const more = q.near - q.near_shown.length;
+  $('lotw-ask-near').hidden = q.near === 0;
+  $('lotw-ask-near').replaceChildren(
+    lotwLine(put('lotw_near', q.near)),
+    ...q.near_shown.map((n) => lotwLine('· ' + put('lotw_near_pair', n.call, seen(n.logged), seen(n.held)))),
+    ...(more > 0 ? [lotwLine('· ' + put('lotw_near_more', more))] : []),
+    lotwLine(t('lotw_near_note')),
+  );
+
+  $('lotw-ask-last').textContent = t(q.test_only ? 'lotw_test_sends_nothing' : 'lotw_cannot_delete');
+  $('lotw-ask-quiet-row').hidden = q.test_only;
+  $('lotw-ask-quiet-said').textContent = put('lotw_ask_quiet', q.station, view.lotw.limits.quiet_batch);
+  $('lotw-ask-send').textContent = q.test_only ? t('lotw_go_on_test') : put('lotw_send', q.count);
+}
+
+// The question is shown while the engine holds one that this page has not answered, over
+// whatever else is open, with the keyboard on "Cancel"; it goes when the engine's does, also
+// when another page answered it.
+function renderLotwQuestion() {
+  const q = view.lotw.question;
+  const dialog = $('lotw-dialog');
+  if (!q || q.request === lotwAnswered) {
+    if (!q) lotwAnswered = null;
+    lotwAsked = null;
+    if (dialog.open) dialog.close();
+    return;
+  }
+  const fresh = lotwAsked !== q.request;
+  if (fresh) $('lotw-ask-quiet').checked = false;
+  lotwAsked = q.request;
+  fillLotwQuestion(q);
+  if (!dialog.open) dialog.showModal();
+  // Also when it takes the place of another: the keyboard may have been on "Send".
+  if (fresh) $('lotw-ask-cancel').focus();
+}
+
+// The operator's answer to the question shown, once: by the id of the request that asks.
+function answerLotw(answer) {
+  if (!lotwAsked) return;
+  lotwAnswered = lotwAsked;
+  lotwAsked = null;
+  send({ lotw_answer: { request: lotwAnswered, answer } });
+}
+
+// The settings anew, the ones before in the view. "Do not ask again" is set by an answer to the
+// question, on whichever interface: the settings dialog, open since before that, would save its
+// older list over it, so its list is told.
+function keepLotwQuiet(now) {
+  const quiet = (s, call) => s.lotw.stations.some((o) => o.quiet && sameCall(o.callsign, call));
+  for (const station of lotwStations) {
+    if (quiet(now, station.callsign) && !quiet(view.settings, station.callsign)) station.quiet = true;
+  }
+}
+
+const sameCall = (a, b) => a.trim().toUpperCase() === b.trim().toUpperCase();
+
+function renderLotw() {
+  entitle();
+  renderLotwQuestion();
+  renderLotwTab();
 }
 
 // ---------------------------------------------------------------- "Log QSO"
@@ -5993,6 +7333,31 @@ function wire() {
     saveSettings();
     $('settings-dialog').close();
   });
+  // "LoTW": the boxes and the Station Locations are the dialog's until "OK"; "Look again",
+  // "Check the login" and "Stop" act at once, on what the engine has.
+  $('lotw-stations').addEventListener('change', (e) => setLotwStation(e.target));
+  $('lotw-login').addEventListener('input', renderLotwTab);
+  $('lotw-password').addEventListener('input', renderLotwTab);
+  $('lotw-find').addEventListener('click', () => send('lotw_find_tqsl'));
+  $('lotw-check').addEventListener('click', () => send('lotw_check_login'));
+  $('lotw-stop').addEventListener('click', () => send('lotw_stop'));
+  // The question before an upload. "Send" sends; whatever else closes the dialog cancels:
+  // "Cancel", Esc, and nothing at all when the engine took the question back.
+  $('lotw-ask-send').addEventListener('click', () => {
+    answerLotw({ send: { quiet: !$('lotw-ask-quiet-row').hidden && $('lotw-ask-quiet').checked } });
+    $('lotw-dialog').close();
+  });
+  // At the press itself, and at the dialog's closing for whatever else closes it: that comes a
+  // moment later, and the engine may show the question once more in between.
+  $('lotw-ask-cancel').addEventListener('click', () => answerLotw('cancel'));
+  // Esc. The question comes by itself, over whatever the station does: while it transmits or
+  // may, Esc is "Halt Tx" too.
+  $('lotw-dialog').addEventListener('cancel', () => {
+    if (view.transmitting || view.tuning || (view.qso && view.qso.tx_enabled)) send('halt_tx');
+    answerLotw('cancel');
+  });
+  // Another question may have opened the dialog again by now: it was not closed on that one.
+  $('lotw-dialog').addEventListener('close', () => { if (!$('lotw-dialog').open) answerLotw('cancel'); });
   $('log-qso').addEventListener('click', () => { if (view) openLog(); });
   $('log-pick').addEventListener('change', (e) => {
     const p = logOffered[Number(e.target.value)];

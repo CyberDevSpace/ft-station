@@ -36,9 +36,11 @@ libloading = "0.8"
 ring = { version = "0.17", default-features = false }
 miniz_oxide = "0.9"
 
-# OmniRig's COM object: Windows' own COM, through Microsoft's bindings.
+# OmniRig's COM object: Windows' own COM, through Microsoft's bindings. `Security_Credentials`:
+# the password vault the LoTW password is kept in.
 [target.'cfg(windows)'.dependencies]
 windows = { version = "0.62", features = [
+    "Security_Credentials",
     "Win32_Foundation",
     "Win32_System_Com",
     "Win32_System_Ole",

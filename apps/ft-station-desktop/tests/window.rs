@@ -34,6 +34,11 @@ fn kind(c: &EngineCommand) -> &'static str {
     match c {
         EngineCommand::Settings(_) => "settings",
         EngineCommand::QrzPassword(_) => "qrz_password",
+        EngineCommand::LotwPassword(_) => "lotw_password",
+        EngineCommand::LotwFindTqsl => "lotw_find_tqsl",
+        EngineCommand::LotwCheckLogin => "lotw_check_login",
+        EngineCommand::LotwAnswer(_) => "lotw_answer",
+        EngineCommand::LotwStop => "lotw_stop",
         EngineCommand::ListDevices => "list_devices",
         EngineCommand::ListRigs => "list_rigs",
         EngineCommand::UpdateHamlib => "update_hamlib",
@@ -93,9 +98,14 @@ fn kind(c: &EngineCommand) -> &'static str {
 /// All but `shutdown`, the window closing, which the engine ends with; `activity`, which every
 /// key and click sends ([`a_key_or_a_click_tells_the_engine_the_operator_is_there`]); and
 /// `notice`, which the server of the web page sends beside the window (`main.rs`).
-const FROM_THE_WINDOW: [&str; 52] = [
+const FROM_THE_WINDOW: [&str; 57] = [
     "settings",
     "qrz_password",
+    "lotw_password",
+    "lotw_find_tqsl",
+    "lotw_check_login",
+    "lotw_answer",
+    "lotw_stop",
     "list_devices",
     "list_rigs",
     "update_hamlib",
@@ -700,6 +710,8 @@ fn every_command_the_web_page_gives_the_window_gives_too() {
     all.extend(call3_driven());
     all.extend(browse_driven());
     all.extend(automation_driven());
+    all.extend(lotw_tab_driven());
+    all.extend(lotw_question_driven());
     all.extend([
         EngineCommand::Monitor(true),
         EngineCommand::DecodeAgain,
@@ -2883,6 +2895,7 @@ fn the_settings_are_in_their_tabs_in_order() {
         ("Award Site", "Сайт дипломів", "WebSocket port:"),
         ("Language", "Мова", "Interface language:"),
         ("Callbook", "Довідник", "QRZ.com user:"),
+        ("LoTW", "LoTW", "Path to TQSL:"),
         ("Automation", "Автоматизація", "Permanent Ignore list:"),
     ];
     let (mut h, sent) = window(Lang::En, &[]);
@@ -3133,6 +3146,7 @@ fn the_settings_window_stands_still() {
         "Award Site",
         "Language",
         "Callbook",
+        "LoTW",
         "Automation",
     ];
     let ukrainian = [
@@ -3148,6 +3162,7 @@ fn the_settings_window_stands_still() {
         "Сайт дипломів",
         "Мова",
         "Довідник",
+        "LoTW",
         "Автоматизація",
     ];
     let countries = (0..340).map(|i| Country {
@@ -3179,6 +3194,7 @@ fn the_settings_window_stands_still() {
             t.site_tab,
             t.language_tab,
             t.callbook_tab,
+            "LoTW",
             t.automation_tab,
         ];
         (lang, tabs, [t.ok, t.cancel, t.close])
@@ -3653,7 +3669,7 @@ fn a_recording_played_by_the_engine_fills_the_window() {
 
 /// The window drawn off screen, for a look at it: `FTS_PICTURES=/some/folder cargo test
 /// -p ft-station-desktop --test window -- --ignored` leaves `window.png`, `settings.png` (and
-/// a picture of each settings tab), `window-uk.png` and more there. It needs a graphics adapter,
+/// a picture of each settings tab), `window-uk.png`, `lotw-question.png` and more there. It needs a graphics adapter,
 /// which CI lacks.
 #[test]
 #[ignore = "draws pictures for a person to look at: asked for with FTS_PICTURES"]
@@ -3896,6 +3912,7 @@ fn pictures_of_the_window() {
         ("Award Site", "settings-site.png"),
         ("Language", "settings-language.png"),
         ("Callbook", "settings-callbook.png"),
+        ("LoTW", "settings-lotw-empty.png"),
         ("Automation", "settings-automation.png"),
     ] {
         h.get_by_label(tab).click();
@@ -3941,6 +3958,55 @@ fn pictures_of_the_window() {
         h.run_steps(5);
         picture(&mut h, name);
     }
+
+    // "LoTW" in the settings with a request in work, and the question before an upload over
+    // it, in both languages; then the question of the test mode.
+    let mut working = lotw_found();
+    working.password = Some(Kept::System);
+    working.login_check = Some(LoginCheck::Accepted);
+    working.run = Some(LotwRun {
+        request: "r7".into(),
+        station: Some("UR3PKI".into()),
+        stage: Some(lotw::page::Stage::Sign),
+        done: 40,
+        total: 120,
+    });
+    let mut chosen = settings();
+    chosen.lotw.login = "ur3pki".into();
+    chosen.lotw.stations = vec![fts_engine::settings::Station {
+        callsign: "UR3PKI".into(),
+        location: "Home".into(),
+        quiet: false,
+    }];
+    let lotw_events = [
+        EngineEvent::Settings(chosen),
+        EngineEvent::Lotw(working.clone()),
+    ];
+    for (lang, tab, question) in [
+        (Lang::En, "settings-lotw.png", "lotw-question.png"),
+        (Lang::Uk, "settings-lotw-uk.png", "lotw-question-uk.png"),
+    ] {
+        let (mut h, _) = window(lang, &lotw_events);
+        h.run();
+        h.key_press(Key::F2);
+        h.run();
+        h.get_by_label("LoTW").click();
+        h.run();
+        h.run_steps(5);
+        picture(&mut h, tab);
+        working.question = Some(lotw_question());
+        h.state_mut().apply(&EngineEvent::Lotw(working.clone()));
+        h.run();
+        h.run_steps(5);
+        picture(&mut h, question);
+    }
+    let mut test = lotw_question();
+    test.test_only = true;
+    test.compared = lotw::run::Compared::NoLogin;
+    let (mut h, _) = window(Lang::En, &[asking(test)]);
+    h.run();
+    h.run_steps(5);
+    picture(&mut h, "lotw-question-test.png");
 
     // "Help" > "About", in both languages.
     for (lang, help, about, name) in [
@@ -4169,4 +4235,498 @@ fn picture_of_a_recording_played() {
     image.save(dir.join("playback.png")).unwrap();
     drop(h);
     let _ = std::fs::remove_dir_all(&config);
+}
+
+/// LoTW as the engine found it: a TQSL that will do, with three Station Locations for UR3PKI,
+/// one of which cannot be named to TQSL, and one for another callsign.
+fn lotw_found() -> LotwStatus {
+    use lotw::tqsl::{Choice, Install, Location};
+    let location = |name: &str, call: &str, choice| Location {
+        name: name.into(),
+        call: call.into(),
+        choice,
+    };
+    LotwStatus {
+        tqsl_path: Some("/usr/bin/tqsl".into()),
+        tqsl: Install {
+            version: Some("2.8.7".into()),
+            locations: vec![
+                location("Home", "UR3PKI", Choice::Named),
+                location("Portable", "UR3PKI", Choice::Named),
+                location("Дача", "UR3PKI", Choice::Unnameable),
+                location("Club", "UT0ABC", Choice::Named),
+            ],
+        },
+        ..LotwStatus::default()
+    }
+}
+
+/// The question of request `r7`: thirty-seven contacts of four days in two modes, with what is
+/// left out and seven contacts LoTW may hold otherwise, one of them shown. A count that no clock
+/// or counter of the main window shows.
+fn lotw_question() -> lotw::run::Question {
+    use lotw::run::{Compared, Near, Question, Seen};
+    // 2026-12-16 20:22:30 UTC, and three days on.
+    let first = 1_797_452_550;
+    let seen = |at| Seen {
+        band: "20m".into(),
+        mode: "FT8".into(),
+        at: UtcTime::from_unix(at),
+    };
+    Question {
+        request: "r7".into(),
+        station: "UR3PKI".into(),
+        location: "Home".into(),
+        count: 37,
+        first: UtcTime::from_unix(first),
+        last: UtcTime::from_unix(first + 3 * 86_400),
+        modes: vec![("FT8".into(), 28), ("FT4".into(), 9)],
+        in_lotw: 5,
+        other_time: 2,
+        signed_before: 4,
+        refused: 1,
+        near: 7,
+        near_shown: vec![Near {
+            call: "K1ABC".into(),
+            logged: seen(first),
+            held: seen(first + 3600),
+        }],
+        compared: Compared::Yes,
+        test_only: false,
+    }
+}
+
+fn asking(question: lotw::run::Question) -> EngineEvent {
+    EngineEvent::Lotw(LotwStatus {
+        question: Some(question),
+        ..lotw_found()
+    })
+}
+
+fn lotw_answers(sent: &Sent) -> Vec<lotw::run::Reply> {
+    let answer = |c| match c {
+        EngineCommand::LotwAnswer(reply) => Some(reply),
+        _ => None,
+    };
+    taken(sent).into_iter().filter_map(answer).collect()
+}
+
+/// The settings tab "LoTW" shows TQSL as the engine found it and the callsigns TQSL has Station
+/// Locations for. A callsign ticked is saved with the name of its Station Location; the login
+/// goes with the settings and its password after them, to the engine and nowhere else. "Look
+/// again", "Check the login" and "Stop" are the engine's commands.
+#[test]
+fn lotw_is_set_on_its_tab() {
+    lotw_tab_driven();
+}
+
+fn lotw_tab_driven() -> Vec<EngineCommand> {
+    use fts_engine::settings::Station as Chosen;
+    let (mut h, sent) = window(Lang::En, &[EngineEvent::Lotw(lotw_found())]);
+    h.run();
+    h.key_press(Key::F2);
+    h.run();
+    h.get_by_label("LoTW").click();
+    h.run();
+    h.get_by_label("TQSL 2.8.7");
+    h.get_by_label("/usr/bin/tqsl");
+    assert!(h.query_by_label_contains("Test mode").is_none());
+    assert!(h.query_by_label_contains("Request").is_none(), "none yet");
+    // The Station Location that cannot be chosen, with what to do about it.
+    h.get_by_label_contains("\"Дача\": TQSL on this computer takes no name outside Latin");
+    h.get_by_label("Look again").click();
+    h.run();
+
+    // Ticked, the callsign has the first Station Location that can be named, and the others
+    // to choose from.
+    let tick = |h: &Harness<'_, Station>, call: &str| {
+        h.get(by().label(call).role(Role::CheckBox)).click();
+    };
+    tick(&h, "UR3PKI");
+    h.run();
+    tick(&h, "UT0ABC");
+    h.run();
+    h.get(by().value("Home").role(Role::ComboBox)).click();
+    h.run();
+    assert!(h.query_by_label("Дача").is_none(), "not to be chosen");
+    h.get_by_label("Portable").click();
+    h.run();
+    // The only one of its callsign: named, with nothing to choose.
+    h.get_by_label("Club");
+    h.get_all_by_label("Do not ask before an upload of no more than 100 contacts")
+        .next()
+        .unwrap()
+        .click();
+    h.run();
+
+    // No password is kept, so there is no login to check yet.
+    h.get_by_label("Login:")
+        .set_text_value_accesskit(" ur3pki ");
+    h.get_by_label("Password:")
+        .set_text_value_accesskit("lotw-secret");
+    h.run();
+    // What is typed is not the window's to read out either.
+    let secret = |n: &AccessKitNode<'_>| {
+        let has = |text: Option<String>| text.is_some_and(|text| text.contains("lotw-secret"));
+        has(n.label()) || has(n.value()) || has(n.description())
+    };
+    assert_eq!(h.query_all(by().predicate(secret)).count(), 0);
+    h.get_by_label("Check the login").click();
+    h.run();
+    h.get_by_label("OK").click();
+    h.run();
+    let saved = taken(&sent);
+    let other =
+        |c: &&EngineCommand| !matches!(c, EngineCommand::ListDevices | EngineCommand::ListRigs);
+    let saved: Vec<&EngineCommand> = saved.iter().filter(other).collect();
+    let [
+        EngineCommand::LotwFindTqsl,
+        EngineCommand::Settings(set),
+        EngineCommand::LotwPassword(password),
+    ] = saved[..]
+    else {
+        panic!("look again, the settings, then the password: {saved:?}");
+    };
+    assert_eq!(password.expose(), "lotw-secret");
+    assert_eq!(set.lotw.login, "ur3pki");
+    assert_eq!(
+        set.lotw.stations,
+        [
+            Chosen {
+                callsign: "UR3PKI".into(),
+                location: "Portable".into(),
+                quiet: true,
+            },
+            Chosen {
+                callsign: "UT0ABC".into(),
+                location: "Club".into(),
+                quiet: false,
+            },
+        ]
+    );
+    let mut all = vec![
+        EngineCommand::LotwFindTqsl,
+        EngineCommand::LotwPassword(password.clone()),
+    ];
+
+    // Saved: the engine keeps the password, says where, and has a request in work. TQSL has
+    // lost "Portable" meanwhile, which the callsign is still shown with.
+    let mut now = lotw_found();
+    now.tqsl.locations.remove(1);
+    now.password = Some(Kept::System);
+    now.run = Some(LotwRun {
+        request: "r7".into(),
+        station: Some("UR3PKI".into()),
+        stage: Some(lotw::page::Stage::Sign),
+        done: 40,
+        total: 120,
+    });
+    let mut kept = settings();
+    kept.lotw = set.lotw.clone();
+    h.state_mut().apply(&EngineEvent::Settings(kept));
+    h.state_mut().apply(&EngineEvent::Lotw(now.clone()));
+    h.key_press(Key::F2);
+    h.run();
+    h.get_by_label("Request in work");
+    h.get_by_label("TQSL is checking the contacts, nothing is sent…");
+    h.get_by_label("40 of 120");
+    h.get(by().value("Portable").role(Role::ComboBox));
+    h.get_by_label("TQSL has no such Station Location now: choose another.");
+    h.get_by_label(
+        "The password is kept in the system's password store, not in the settings file.",
+    );
+    // The kept password is not the window's to show: its field is empty, and the one typed
+    // before is nowhere in the window.
+    assert_eq!(h.get_by_label("Password:").value().as_deref(), Some(""));
+    assert_eq!(h.query_all(by().predicate(secret)).count(), 0);
+    h.get_by_label("Check the login").click();
+    // The last of its name: "Stop" of the main window is under the settings.
+    h.get_all_by_label("Stop").last().unwrap().click();
+    h.run();
+    assert_eq!(
+        taken(&sent)
+            .into_iter()
+            .filter(|c| other(&c))
+            .collect::<Vec<_>>(),
+        [EngineCommand::LotwCheckLogin, EngineCommand::LotwStop]
+    );
+    all.extend([EngineCommand::LotwCheckLogin, EngineCommand::LotwStop]);
+
+    // The request over: what it came to, with TQSL's own last words after what its exit code
+    // means, and LoTW's answer to the login.
+    now.run = None;
+    now.login_check = Some(LoginCheck::Refused("Username/password incorrect".into()));
+    now.last = Some(lotw::run::Summary {
+        request: "r7".into(),
+        station: Some("UR3PKI".into()),
+        ending: lotw::run::Ending::Tqsl(lotw::tqsl::Failure::Ended {
+            code: Some(8),
+            said: "No QSOs were written\n".into(),
+        }),
+        uploaded: 0,
+        signed_before: 3,
+        in_lotw: 0,
+        confirmed: 0,
+        absent: 0,
+        rejected: 0,
+        held_back: 0,
+    });
+    h.state_mut().apply(&EngineEvent::Lotw(now));
+    h.run();
+    h.get_by_label("Last request");
+    h.get_by_label_contains(
+        "UR3PKI: TQSL signed nothing and named no contact: the callsign certificate is not valid",
+    );
+    h.get_by_label("No QSOs were written");
+    h.get_by_label("signed by this TQSL before: 3");
+    h.get_by_label("LoTW answered: Username/password incorrect");
+    assert!(h.query_by_label("Request in work").is_none());
+    all
+}
+
+/// The test mode has its mark on the tab; a TQSL too old, or none, is said so; and a callsign
+/// ticked before that TQSL has nothing for now stays on the tab, to be unticked.
+#[test]
+fn the_lotw_tab_says_what_is_missing() {
+    use fts_engine::settings::Station as Chosen;
+    let mut chosen = settings();
+    chosen.lotw.stations = vec![Chosen {
+        callsign: "UR3PKI".into(),
+        location: "Home".into(),
+        quiet: false,
+    }];
+    let mut none = LotwStatus {
+        test_only: true,
+        ..LotwStatus::default()
+    };
+    let events = [
+        EngineEvent::Settings(chosen),
+        EngineEvent::Lotw(none.clone()),
+    ];
+    let (mut h, sent) = window(Lang::En, &events);
+    h.run();
+    h.key_press(Key::F2);
+    h.run();
+    h.get_by_label("LoTW").click();
+    h.run();
+    h.get_by_label(
+        "Test mode (--lotw-test): everything is done but the upload. Nothing is sent to LoTW.",
+    );
+    h.get_by_label("TQSL 2.8 or newer was not found.");
+    h.get_by_label("TQSL no longer has a Station Location for this callsign");
+    none.tqsl.version = Some("2.7.5".into());
+    h.state_mut().apply(&EngineEvent::Lotw(none));
+    h.run();
+    h.get_by_label("TQSL 2.7.5 is too old: 2.8 or newer is needed.");
+    h.get(by().label("UR3PKI").role(Role::CheckBox)).click();
+    h.run();
+    h.get_by_label("OK").click();
+    h.run();
+    assert_eq!(settings_sent(&sent).lotw.stations, []);
+
+    // In Ukrainian, by the words the site has for the same things.
+    let (mut h, _) = window(Lang::Uk, &events);
+    h.run();
+    h.key_press(Key::F2);
+    h.run();
+    h.get_by_label("LoTW").click();
+    h.run();
+    h.get_by_label_contains("Пробний режим (--lotw-test)");
+    h.get_by_label("Шукати знову");
+    h.get_by_label("Перевірити вхід");
+}
+
+/// The question before an upload stands over everything while the engine's view holds one:
+/// its numbers are the engine's, the keyboard starts on "Cancel", and the system is asked for
+/// attention once. Esc is "Cancel" and halts nothing; "Send N" sends, and the box "do not ask
+/// again" travels with it. Every answer names the request it answers. A question the view
+/// holds no more is gone from the window.
+#[test]
+fn the_question_before_an_upload_is_the_engines() {
+    lotw_question_driven();
+}
+
+fn lotw_question_driven() -> Vec<EngineCommand> {
+    use lotw::run::{Answer, Reply};
+    let reply = |answer| Reply {
+        request: "r7".into(),
+        answer,
+    };
+    let mut chosen = settings();
+    chosen.lotw.stations = vec![fts_engine::settings::Station {
+        callsign: "UR3PKI".into(),
+        location: "Home".into(),
+        quiet: false,
+    }];
+    let asked_first = chosen.clone();
+    let events = [EngineEvent::Qso(qso()), EngineEvent::Settings(chosen)];
+    let (mut h, sent) = window(Lang::En, &events);
+    h.run();
+    // The settings window is open, on another tab, when the question comes.
+    h.key_press(Key::F2);
+    h.run();
+    taken(&sent);
+    let asked = |h: &Harness<'_, Station>| {
+        let output = &h.output().viewport_output;
+        let mut commands = output.values().flat_map(|v| &v.commands);
+        commands.any(|c| matches!(c, egui::ViewportCommand::RequestUserAttention(_)))
+    };
+    h.state_mut().apply(&asking(lotw_question()));
+    h.step();
+    assert!(asked(&h), "the window is most likely behind the browser");
+    h.step();
+    assert!(!asked(&h), "once a question");
+    h.run();
+    h.get_by_label("Send to LoTW?");
+    h.get_by_label("Home");
+    h.get_by_label("37");
+    h.get_by_label("2026-12-16 — 2026-12-19");
+    h.get_by_label("FT8 28 · FT4 9");
+    h.get_by_label("· already in LoTW: 5 (of them under another time: 2)");
+    h.get_by_label("· signed by this TQSL before: 4");
+    h.get_by_label("· refused: 1 (the site's log page will show why)");
+    h.get_by_label("Compared with LoTW: what it already holds is not sent.");
+    h.get_by_label_contains("Contacts to check: 7.");
+    h.get_by_label("· K1ABC: yours 20m FT8 2026-12-16 20:22, LoTW's 20m FT8 2026-12-16 21:22");
+    h.get_by_label("· and 6 more");
+    h.get_by_label("What is sent to LoTW cannot be deleted from it.");
+    // "Cancel" of the question, over the settings' own.
+    let cancel = |h: &Harness<'_, Station>| {
+        let all = h.get_all(by().label("Cancel").role(Role::Button));
+        all.last().unwrap().accesskit_node().is_focused()
+    };
+    assert!(cancel(&h), "the keyboard starts on Cancel");
+
+    // Esc cancels the question, and nothing else: the settings stay open, and Tx is not halted.
+    h.key_press(Key::Escape);
+    h.run();
+    assert_eq!(
+        taken(&sent),
+        [EngineCommand::LotwAnswer(reply(Answer::Cancel))]
+    );
+    h.get_by_label("My Call:");
+    // The cross is "Cancel" too.
+    h.get_all_by_label("Close").last().unwrap().click();
+    h.run();
+    assert_eq!(lotw_answers(&sent), [reply(Answer::Cancel)]);
+    // A click beside the question answers nothing.
+    let beside = egui::pos2(5.0, 450.0);
+    h.hover_at(beside);
+    h.drag_at(beside);
+    h.run();
+    h.drop_at(beside);
+    h.run();
+    assert_eq!(lotw_answers(&sent), []);
+
+    h.get_by_label("Send 37").click();
+    h.run();
+    assert_eq!(lotw_answers(&sent), [reply(Answer::Send { quiet: false })]);
+    h.get_by_label("Do not ask again for UR3PKI when there are no more than 100 contacts")
+        .click();
+    h.run();
+    h.get_by_label("Send 37").click();
+    h.run();
+    assert_eq!(lotw_answers(&sent), [reply(Answer::Send { quiet: true })]);
+
+    // The engine has its answer: the question is gone, and the settings are as they were.
+    h.state_mut().apply(&EngineEvent::Lotw(lotw_found()));
+    h.run();
+    assert!(h.query_by_label("Send to LoTW?").is_none());
+    assert!(h.query_by_label("Send 37").is_none());
+    h.get_by_label("My Call:");
+
+    // The next question starts with its box empty, and says what the comparison came to.
+    let mut next = lotw_question();
+    next.request = "r8".into();
+    next.compared = lotw::run::Compared::Failed(lotw::report::Failure::Network(
+        lotw::report::Network::Status(503),
+    ));
+    next.near = 0;
+    next.near_shown.clear();
+    h.state_mut().apply(&asking(next));
+    h.step();
+    assert!(asked(&h), "a new question asks again");
+    h.run();
+    h.get_by_label_contains("Comparing with LoTW failed: LoTW answered with HTTP status 503.");
+    assert!(h.query_by_label_contains("Contacts to check").is_none());
+    h.get_by_label("Send 37").click();
+    h.run();
+    assert_eq!(
+        lotw_answers(&sent),
+        [Reply {
+            request: "r8".into(),
+            answer: Answer::Send { quiet: false },
+        }]
+    );
+    // "Do not ask again" is the engine's to keep with the callsign: the settings window, open
+    // since before the answer, does not save its older list over it.
+    // Whichever interface the answer was given on: the engine tells of the settings it changed.
+    h.state_mut().apply(&EngineEvent::Lotw(lotw_found()));
+    let mut kept = asked_first;
+    kept.lotw.stations[0].quiet = true;
+    h.state_mut().apply(&EngineEvent::Settings(kept));
+    h.run();
+    h.get_by_label("OK").click();
+    h.run();
+    assert!(settings_sent(&sent).lotw.stations[0].quiet);
+
+    // The question comes from outside, at any moment: on the air, Esc is the operator's "Halt
+    // Tx" as ever, and the question's "Cancel" as well.
+    let enabled = QsoStatus {
+        tx_enabled: true,
+        ..qso()
+    };
+    let tuning = Tuning {
+        left_s: None,
+        simulated: false,
+    };
+    for on in [EngineEvent::Qso(enabled), EngineEvent::Tuning(Some(tuning))] {
+        let (mut h, sent) = window(Lang::En, &[on, asking(lotw_question())]);
+        h.run();
+        h.key_press(Key::Escape);
+        h.run();
+        assert_eq!(
+            taken(&sent),
+            [
+                EngineCommand::HaltTx,
+                EngineCommand::LotwAnswer(reply(Answer::Cancel))
+            ]
+        );
+    }
+
+    // In the test mode nothing will be sent, and no button says "Send".
+    let mut test = lotw_question();
+    test.test_only = true;
+    test.compared = lotw::run::Compared::NoLogin;
+    let (mut h, sent) = window(Lang::En, &[asking(test.clone())]);
+    h.run();
+    h.get_by_label("LoTW test run");
+    h.get_by_label("Test mode: TQSL will upload nothing.");
+    h.get_by_label_contains("No LoTW login is saved, so nothing was compared with LoTW.");
+    assert!(h.query_by_label_contains("Send").is_none());
+    assert!(h.query_by_label_contains("Do not ask again").is_none());
+    // Esc with the question alone in the window is its "Cancel", and not "Halt Tx".
+    h.key_press(Key::Escape);
+    h.run();
+    assert_eq!(
+        taken(&sent),
+        [EngineCommand::LotwAnswer(reply(Answer::Cancel))]
+    );
+    h.get_by_label("Go on with the test").click();
+    h.run();
+    assert_eq!(lotw_answers(&sent), [reply(Answer::Send { quiet: false })]);
+
+    // A window opened after the question was asked shows it; in Ukrainian, by the site's words.
+    test.test_only = false;
+    let (mut h, sent) = window(Lang::Uk, &[asking(test)]);
+    h.run();
+    h.get_by_label("Надіслати в LoTW?");
+    h.get_by_label("Надісланого в LoTW видалити не можна.");
+    h.get_by_label("Надіслати 37");
+    // Enter presses the button the keyboard starts on, «Скасувати».
+    h.key_press(Key::Enter);
+    h.run();
+    assert_eq!(lotw_answers(&sent), [reply(Answer::Cancel)]);
+
+    vec![EngineCommand::LotwAnswer(reply(Answer::Cancel))]
 }

@@ -9,6 +9,7 @@
 
 #![forbid(unsafe_code)]
 
+mod lotw;
 pub mod text;
 pub mod waterfall;
 
@@ -24,8 +25,8 @@ use eframe::egui::{
 use fts_engine::api::{
     AudioLevel, Automation, CatPort, ClockStatus, Country, DecodeEvent, Device, Doubt, FreeBy,
     FreeCause, FreeChoice, Grid, HamlibUpdate, HeardVia, Highlight, Level, Listening, Meter,
-    MeterKind, Mode, Notice, Partner, QrzAnswer, QsoEntry, RigModel, RigStatus, Rigs, Transmission,
-    Tx, UtcTime, Wave, band_of, is_callsign,
+    MeterKind, Mode, Notice, Partner, Password, QrzAnswer, QsoEntry, RigModel, RigStatus, Rigs,
+    Transmission, Tx, UtcTime, Wave, band_of, is_callsign,
 };
 use fts_engine::flags;
 use fts_engine::highlight::{self, Highlighting, Item, Kind, Rgb};
@@ -217,8 +218,9 @@ const TXS: [Tx; 6] = [Tx::Tx1, Tx::Tx2, Tx::Tx3, Tx::Tx4, Tx::Tx5, Tx::Tx6];
 const EVENTS_PER_FRAME: usize = 2000;
 /// The settings window's page: its tabs fit across it in one row in either language, and its
 /// tallest tab, "Radio" with Hamlib on a serial port, in it. The window keeps its size from tab
-/// to tab, the screen allowing.
-const SETTINGS_WIDTH: f32 = 940.0;
+/// to tab, the screen allowing. With its margins and the room of its scroll bar it is as wide as
+/// the main window at its narrowest, 980, less a few points.
+const SETTINGS_WIDTH: f32 = 956.0;
 const SETTINGS_HEIGHT: f32 = 640.0;
 /// The least the page is given on a low screen, where the window would not fit: it scrolls.
 const SETTINGS_MIN_HEIGHT: f32 = 200.0;
@@ -263,6 +265,7 @@ enum SettingsTab {
     Site,
     Language,
     Qrz,
+    Lotw,
     Automation,
 }
 
@@ -305,6 +308,8 @@ struct Draft {
     new_macro: String,
     picked_macro: Option<usize>,
     password: String,
+    /// The LoTW password as typed: it goes to the engine with "OK" and is nowhere else.
+    lotw_password: String,
     lang: Lang,
     /// "Test CAT": the transceiver settings the engine runs with until the window closes.
     testing: Option<settings::Rig>,
@@ -448,6 +453,10 @@ pub struct Station {
     about: bool,
     /// The picture of the author's blog, made a texture with the window's style.
     author: Option<egui::TextureHandle>,
+    /// The request whose question about LoTW is up: the system is asked for attention once a
+    /// question, and each starts with its "do not ask again" box empty.
+    lotw_asked: Option<String>,
+    lotw_quiet: bool,
 }
 
 impl Station {
@@ -510,6 +519,8 @@ impl Station {
             log: None,
             about: false,
             author: None,
+            lotw_asked: None,
+            lotw_quiet: false,
         }
     }
 
@@ -545,6 +556,7 @@ impl Station {
                 }
             }
             EngineEvent::Transmit(t) if t.on => self.last_tx = Some(t.text.clone()),
+            EngineEvent::Settings(s) => self.lotw_quiet_kept(s),
             _ => {}
         }
         self.view.apply(event);
@@ -623,6 +635,8 @@ impl Station {
         self.call3_window(&ctx, t);
         self.log_window(&ctx, t);
         self.about_window(&ctx, t);
+        // Last, and so over every other window.
+        self.lotw_window(&ctx, t);
 
         for c in std::mem::take(&mut self.outbox) {
             (self.commands)(c);
@@ -707,6 +721,7 @@ impl Station {
             || self.confirm_delete
             || self.call3_has.is_some()
             || self.about
+            || self.view.lotw.question.is_some()
         {
             return;
         }
@@ -2284,6 +2299,7 @@ impl Station {
             picked_macro: None,
             settings,
             password: String::new(),
+            lotw_password: String::new(),
             lang: self.lang(),
             testing: None,
         });
@@ -2344,6 +2360,8 @@ impl Station {
         let rigs = self.view.rigs.clone();
         let rig_status = self.view.rig.clone();
         let clock = self.view.clock.clone();
+        let lotw = self.view.lotw.clone();
+        let lotw_saved = self.view.settings.lotw.clone();
         let mut radio = Vec::new();
         let default_save = self.view.config_dir.join(SAVE_DIR).display().to_string();
         let mut done = None;
@@ -2365,9 +2383,9 @@ impl Station {
             }
             ui.separator();
             ui.horizontal_wrapped(|ui| {
-                // Thirteen tabs in a row, close together: in Ukrainian too, in a window as narrow
+                // Fourteen tabs in a row, close together: in Ukrainian too, in a window as narrow
                 // as the main one may be.
-                ui.spacing_mut().item_spacing.x = 2.0;
+                ui.spacing_mut().item_spacing.x = 1.0;
                 ui.spacing_mut().button_padding.x = 2.0;
                 for (tab, name) in [
                     (SettingsTab::General, t.general),
@@ -2382,6 +2400,7 @@ impl Station {
                     (SettingsTab::Site, t.site_tab),
                     (SettingsTab::Language, t.language_tab),
                     (SettingsTab::Qrz, t.callbook_tab),
+                    (SettingsTab::Lotw, lotw::TAB),
                     (SettingsTab::Automation, t.automation_tab),
                 ] {
                     let button = ui.selectable_value(&mut self.settings_tab, tab, name);
@@ -2434,6 +2453,10 @@ impl Station {
                         });
                     }),
                     SettingsTab::Qrz => qrz_tab(ui, s, &mut d.password, t),
+                    SettingsTab::Lotw => {
+                        let password = &mut d.lotw_password;
+                        lotw::tab(ui, &mut s.lotw, password, &lotw, &lotw_saved, &mut radio, t);
+                    }
                     SettingsTab::Automation => automation_tab(ui, s, &mut d.permanent, t),
                 }
             });
@@ -2496,6 +2519,8 @@ impl Station {
             &mut s.rig.host,
             &mut s.udp.server,
             &mut s.adif_broadcast.server,
+            &mut s.lotw.tqsl_path,
+            &mut s.lotw.login,
         ] {
             *text = text.trim().to_string();
         }
@@ -2510,7 +2535,11 @@ impl Station {
         s.clock.servers = list(&d.servers);
         // The language is the engine's, one for the window and the page.
         s.lang = Some(d.lang);
+        // The LoTW password is kept for the login, which the settings before it carry.
+        let lotw_password = (!d.lotw_password.is_empty() && !s.lotw.login.is_empty())
+            .then(|| EngineCommand::LotwPassword(Password::new(d.lotw_password)));
         self.outbox.push(EngineCommand::Settings(Box::new(s)));
+        self.outbox.extend(lotw_password);
         if !d.password.is_empty() {
             self.outbox.push(EngineCommand::QrzPassword(d.password));
         }
