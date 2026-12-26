@@ -1,0 +1,5 @@
+TQSL Version 2.8.7 [v2.8.7]
+There are no valid callsign certificates for callsign UR0TST in entity -NONE-.
+Signing aborted.
+No records output
+Final Status: No QSOs to upload(8)
