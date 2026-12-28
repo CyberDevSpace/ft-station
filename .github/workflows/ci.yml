@@ -2,7 +2,8 @@ name: CI
 
 # Every push and pull request runs the gate of the machine of development, and builds, tests and
 # packs both programs for the six targets of the release: the archives, and the Windows
-# installers, installed, updated and uninstalled on their own architecture. A tag vX.Y.Z, the
+# installers, installed, updated and uninstalled on their own architecture. A pull request goes
+# without the Intel Mac, the slowest of the six: main and the tags have it. A tag vX.Y.Z, the
 # version in Cargo.toml, leaves a draft release of the files of its own run: what was tested is
 # what is given out, and publishing the draft is the owner's click. With the files goes
 # manifest.json, by which the programs already installed tell of the newer version: its notes
@@ -62,6 +63,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        target:
+          - x86_64-unknown-linux-gnu
+          - aarch64-unknown-linux-gnu
+          - x86_64-pc-windows-msvc
+          - aarch64-pc-windows-msvc
+          - aarch64-apple-darwin
         include:
           # Ubuntu 22.04 for its glibc 2.35: the programs run on it, on Debian 12 and on anything
           # newer. The gate has run the tests of this target.
@@ -69,8 +76,10 @@ jobs:
           - { os: ubuntu-22.04-arm, target: aarch64-unknown-linux-gnu, test: true }
           - { os: windows-latest, target: x86_64-pc-windows-msvc, test: true, setup: x64 }
           - { os: windows-11-arm, target: aarch64-pc-windows-msvc, test: true, setup: arm64 }
-          - { os: macos-15-intel, target: x86_64-apple-darwin, test: true }
           - { os: macos-latest, target: aarch64-apple-darwin, test: true }
+          # The Intel Mac is a target more, but not in a pull request: there the line only names a
+          # target of the list again, which adds nothing.
+          - ${{ fromJSON(github.event_name == 'pull_request' && '{"target":"aarch64-apple-darwin"}' || '{"os":"macos-15-intel","target":"x86_64-apple-darwin","test":true}') }}
     env:
       TARGET: ${{ matrix.target }}
       # No Visual C++ runtime to install beside the programs.
