@@ -1,0 +1,50 @@
+name: SourceForge
+
+# A published release goes to sourceforge.net/projects/ft-station by the webhook of the
+# repository, but the "Download" button there stays with the files of the version before. This
+# names the new ones, once they have arrived. By hand it does the same for a tag given to it.
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: The tag of a published release, vX.Y.Z
+        required: true
+
+permissions: {}
+
+jobs:
+  defaults:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: The file "Download" gives on each system
+        env:
+          API_KEY: ${{ secrets.SOURCEFORGE_API_KEY }}
+          TAG: ${{ github.event.release.tag_name || inputs.tag }}
+        run: |
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::not a release tag: $TAG"; exit 1; }
+          [ -n "$API_KEY" ] || { echo "::error::no secret SOURCEFORGE_API_KEY"; exit 1; }
+          set_default() {
+            local system=$1 file=$2 status
+            for attempt in $(seq "${ATTEMPTS:-12}"); do
+              status=$(curl -sS -o answer.json -w '%{http_code}' -m 60 -X PUT \
+                -H 'Accept: application/json' -d "default=$system" --data-urlencode "api_key=$API_KEY" \
+                "https://sourceforge.net/projects/ft-station/files/$TAG/$file") || true
+              if [ "$status" = 200 ] && jq -e --arg s "$system" '(.result // .).x_sf.default | tostring | contains($s)' answer.json > /dev/null; then
+                echo "$system: $file"
+                return
+              fi
+              echo "$system: HTTP $status, attempt $attempt"
+              sleep "${PAUSE:-60}"
+            done
+            echo "::error::$system still has the file of an older version: name $file in Files on SourceForge"
+            return 1
+          }
+          failed=0
+          set_default windows ft-station-windows-x86_64-setup.exe || failed=1
+          set_default mac ft-station-desktop-macos-aarch64.zip || failed=1
+          set_default linux ft-station-desktop-linux-x86_64.tar.gz || failed=1
+          exit $failed
