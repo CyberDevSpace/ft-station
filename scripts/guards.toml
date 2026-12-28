@@ -877,6 +877,15 @@ old = '        let stays = |call: &str| partner.is_some_and(|p| same_station(p, 
 new = '        let stays = |call: &str| !gone(call);'
 tests = ["a_station_the_lists_take_out_is_forgotten_and_the_partner_stays"]
 
+[[guard]]
+rule = "13"
+breaks = "a QSO of the log can be made one with an excluded station"
+file = "crates/fts-engine/src/engine.rs"
+suite = "engine"
+old = '        if was != Some(call.as_str()) && self.excludes(&call) {'
+new = '        if false && was != Some(call.as_str()) && self.excludes(&call) {'
+tests = ["a_qso_is_changed_and_deleted_in_the_log_file_alone"]
+
 # ---- 14 ----
 # Rule 14 is proposed and waits for the owner's decision (CLAUDE.md). The world the core's tests
 # stand in for refuses an upload that had no yes, one in a test run, and a run of TQSL for a
@@ -1500,3 +1509,39 @@ new = '''
         });
     }'''
 tests = ["a_station_ignored_while_it_waits_is_not_answered"]
+
+[[guard]]
+rule = "more"
+breaks = "a change in the log loses what another program has just written into it"
+file = "crates/fts-engine/src/engine.rs"
+suite = "engine"
+old = '        if fs::metadata(&path)?.len() != text.len() as u64 {'
+new = '        if false {'
+tests = ["a_log_another_program_is_writing_is_left_to_it"]
+
+[[guard]]
+rule = "more"
+breaks = "a QSO is taken out of the log with the one after it"
+file = "crates/fts-core/src/adif.rs"
+suite = "core"
+old = '    if written.to_ascii_lowercase().matches("<eor>").count() != 1 {'
+new = '    if false {'
+tests = ["a_record_with_no_sure_end_is_left"]
+
+[[guard]]
+rule = "more"
+breaks = "a change of a QSO loses the fields of its record that were not read"
+file = "crates/fts-core/src/adif.rs"
+suite = "core"
+old = '    if new.is_some() && !whole {'
+new = '    if false {'
+tests = ["a_record_not_read_whole_is_not_written_anew"]
+
+[[guard]]
+rule = "more"
+breaks = "\"Open log directory\" starts the program a page names as the folder"
+file = "crates/fts-engine/src/folder.rs"
+suite = "engine"
+old = '    if !dir.is_dir() {'
+new = '    if false {'
+tests = ["only_a_folder_that_is_there_is_opened"]

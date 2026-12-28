@@ -4,6 +4,7 @@
 //! The engine's own thread: one loop that takes commands, audio, decodes and network messages in
 //! the order they come, and the one place the station's state changes.
 
+use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::fs;
 use std::io::{self, Write};
@@ -14,11 +15,12 @@ use std::sync::{Arc, mpsc};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant, SystemTime};
 
-use fts_core::adif::{self, Qso, Worked};
+use fts_core::adif::{self, Kept, Qso, Worked};
 use fts_core::alerts;
 use fts_core::cty::Cty;
 use fts_core::filter::CountryFilter;
 use fts_core::ignore::IgnoreList;
+use fts_core::logbook::{self, Logbook};
 use fts_core::marks::{Doubts, Marker};
 use fts_core::message::{
     Exchange, Message, UNRESOLVED, base_call, on_air, report_text, same_station,
@@ -34,10 +36,12 @@ use crate::api::*;
 use crate::browse;
 use crate::call3;
 use crate::decoder::{self, Decoder, Job};
+use crate::folder;
 use crate::hamlib::{self, Hamlib};
 use crate::hamlib_update;
 use crate::heard_by;
 use crate::lotw::LotwOptions;
+use crate::program_log::{self, ProgramLog};
 use crate::pskreporter;
 use crate::qrz::Qrz;
 use crate::rig::RigThread;
@@ -94,6 +98,9 @@ pub struct Options {
     /// Whether the audio alerts are played on the computer's default output: by the programs,
     /// not by tests.
     pub speaker: bool,
+    /// Whether the program keeps its own log, a file a day for a month in the folder `logs`
+    /// beside the settings, panics among it: the programs do, not tests.
+    pub program_log: bool,
     /// What the program's surroundings decide about LoTW ([`LotwOptions::of_this_computer`] for
     /// the programs). The default offers LoTW to no page.
     pub lotw: LotwOptions,
@@ -194,6 +201,10 @@ impl Engine {
         let events = Events {
             tx: ev_tx,
             spectrum: pending.clone(),
+            log: options.program_log.then(|| {
+                program_log::keep_panics(&dir);
+                RefCell::new(ProgramLog::new(&dir))
+            }),
         };
         let inputs = in_tx.clone();
         let fallbacks = options.cty_fallbacks;
@@ -278,6 +289,8 @@ enum Input {
     TxDone(u64),
     PlaybackEnd(u64),
     SaveFailed(String),
+    /// Why a folder was not shown in the file manager.
+    FolderFailed(String),
     /// Why the thread of an audio alert could not play it.
     #[cfg(feature = "audio")]
     AlertFailed(String),
@@ -303,11 +316,23 @@ enum Input {
 struct Events {
     tx: mpsc::Sender<EngineEvent>,
     spectrum: Arc<AtomicUsize>,
+    /// The program's own log ([`Options::program_log`]).
+    log: Option<RefCell<ProgramLog>>,
 }
 
 impl Events {
     fn send(&self, e: EngineEvent) {
+        if let Some(log) = &self.log {
+            log.borrow_mut().event(&e);
+        }
         let _ = self.tx.send(e);
+    }
+
+    /// A line for the program's own log alone.
+    fn note(&self, what: &'static str, said: String) {
+        if let Some(log) = &self.log {
+            log.borrow_mut().note(what, said);
+        }
     }
 
     fn spectrum(&self, row: SpectrumRow) {
@@ -484,6 +509,8 @@ struct State {
     notices: Vec<Notice>,
     cty: Cty,
     worked: Worked,
+    /// The log's QSOs, for the window "QSO log".
+    logbook: Logbook,
     filter: CountryFilter,
     qso: QsoStateMachine,
     timing: Timing,
@@ -815,6 +842,47 @@ struct Alerting {
     beeped: bool,
 }
 
+/// The log file with its text changed by `change`, or left as it is where that gives none. The
+/// file as it was is kept beside it, `.bak` after its name. The new one is written whole under
+/// another name and then takes the log's: whatever goes wrong, the log is the old or the new one.
+fn rewrite_log<E>(
+    path: &Path,
+    change: impl FnOnce(&str) -> Result<String, E>,
+) -> io::Result<Result<(), E>> {
+    // The file itself where the log is a link to it.
+    let path = fs::canonicalize(path)?;
+    let text = fs::read_to_string(&path)?;
+    let new = match change(&text) {
+        Ok(new) => new,
+        Err(e) => return Ok(Err(e)),
+    };
+    let beside = |end: &str| {
+        let mut name = path.clone().into_os_string();
+        name.push(end);
+        PathBuf::from(name)
+    };
+    // On the disk before the log's name is given to the new one: a power cut leaves one of them.
+    let write = |to: &Path, text: &str| {
+        let mut file = fs::File::create(to)?;
+        file.write_all(text.as_bytes())?;
+        file.sync_all()?;
+        fs::set_permissions(to, fs::metadata(&path)?.permissions())
+    };
+    let (backup, fresh) = (beside(".bak"), beside(".new"));
+    write(&backup, &text)?;
+    let written = write(&fresh, &new).and_then(|()| {
+        // Another program may write into the same log.
+        if fs::metadata(&path)?.len() != text.len() as u64 {
+            return Err(io::Error::other("another program is writing it: try again"));
+        }
+        fs::rename(&fresh, &path)
+    });
+    if written.is_err() {
+        let _ = fs::remove_file(&fresh);
+    }
+    written.map(Ok)
+}
+
 /// A QSO no page of the site has had yet.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 struct Unsent {
@@ -875,6 +943,8 @@ impl State {
             notices,
             cty: Cty::default(),
             worked: Worked::default(),
+            // Other numbers after each start: a page left open does not name another QSO.
+            logbook: Logbook::new((now_ms() * 1000.0) as u64),
             filter: country_filter(&settings.filter),
             qso: QsoStateMachine::new(qso_settings(&settings)),
             timing,
@@ -1136,7 +1206,88 @@ impl State {
 
     fn load_worked(&mut self) {
         let text = fs::read_to_string(self.log_path()).unwrap_or_default();
-        self.worked = Worked::from_log(&text, &self.cty);
+        let records = adif::parse(&text);
+        self.worked = Worked::from_records(&records, &self.cty);
+        self.logbook.read(&records, &self.cty);
+    }
+
+    /// A QSO of the log put right.
+    fn edit_qso(&mut self, edit: &logbook::Edit) {
+        let record = match self.logbook.edited(edit) {
+            None => return self.log_kept(Kept::Gone),
+            Some(Err(flaw)) => {
+                self.notice(
+                    Level::Warning,
+                    format!("QSO log: not changed: {flaw:?} is wrong"),
+                );
+                return;
+            }
+            Some(Ok(record)) => record,
+        };
+        // Not a way to log a station of an excluded country (rule 13).
+        let old = self.logbook.record(edit.id);
+        if old == Some(&record) {
+            // Nothing to write, and the interface waits to hear that it is done.
+            self.events.send(EngineEvent::LogbookChanged);
+            return;
+        }
+        let was = old.and_then(|r| r.get("call"));
+        let call = record.get("call").unwrap_or_default().to_string();
+        if was != Some(call.as_str()) && self.excludes(&call) {
+            self.refuse(&call);
+            return;
+        }
+        self.change_log(edit.id, Some(&record));
+    }
+
+    /// The QSO `id` in the log file replaced by `new`, or taken out, and the log read again:
+    /// what was worked before is by what the file has now. Nothing but the file hears of it.
+    fn change_log(&mut self, id: u64, new: Option<&adif::Record>) {
+        let Some(old) = self.logbook.record(id).cloned() else {
+            return self.log_kept(Kept::Gone);
+        };
+        let path = self.log_path();
+        match rewrite_log(&path, |text| adif::replace(text, &old, new)) {
+            Ok(Ok(())) => {
+                self.load_worked();
+                self.events.send(EngineEvent::LogbookChanged);
+            }
+            Ok(Err(why)) => self.log_kept(why),
+            Err(e) => self.notice(Level::Error, format!("{}: {e}", path.display())),
+        }
+    }
+
+    /// Why the log is as it was.
+    fn log_kept(&mut self, why: Kept) {
+        let said = match why {
+            Kept::Gone => "QSO log: the file has no such QSO any more; the log is read again",
+            Kept::Unsure => {
+                "QSO log: not changed: where this QSO ends in the file is not sure, and the one \
+                 after it could be lost"
+            }
+        };
+        self.notice(Level::Warning, said);
+        if why == Kept::Gone {
+            self.load_worked();
+            self.events.send(EngineEvent::LogbookChanged);
+        }
+    }
+
+    /// The window "QSO log": what it asks for, and which of it waits for a page of the site.
+    fn look_through_log(&self, query: &logbook::Query) {
+        let mut found = self.logbook.find(query, self.now_s().cast_signed());
+        if self.settings.site.enabled && !self.site_unsent.is_empty() {
+            let mut waiting = Logbook::new(0);
+            for u in &self.site_unsent {
+                for r in adif::parse(&format!("{}<eor>", u.adif)) {
+                    waiting.add(&r, &self.cty);
+                }
+            }
+            for e in &mut found.entries {
+                e.waiting = waiting.has(e);
+            }
+        }
+        self.events.send(EngineEvent::Logbook(found));
     }
 
     fn next_wake(&self, now: f64) -> f64 {
@@ -1308,6 +1459,7 @@ impl State {
                 }
             }
             Input::SaveFailed(e) => self.notice(Level::Error, format!("Save: {e}")),
+            Input::FolderFailed(e) => self.notice(Level::Error, e),
             #[cfg(feature = "audio")]
             Input::AlertFailed(why) => self.alert_failed(&why),
             Input::Clock(id, found) if id == self.clock_id => self.clock_found(found),
@@ -1413,8 +1565,12 @@ impl State {
             }
             EngineCommand::Automation(a) => self.change(|s| s.automation = a),
             EngineCommand::Waterfall(w) => self.change(|s| s.waterfall = w),
+            EngineCommand::Logbook(query) => self.look_through_log(&query),
+            EngineCommand::EditQso(edit) => self.edit_qso(&edit),
+            EngineCommand::DeleteQso(id) => self.change_log(id, None),
             EngineCommand::RescanLog => {
                 self.load_worked();
+                self.events.send(EngineEvent::LogbookChanged);
                 let mut said = format!(
                     "Scanned ADIF log, {} worked-before records created.",
                     self.worked.qsos()
@@ -1505,6 +1661,17 @@ impl State {
                     Level::Info,
                     format!("Saved files deleted in {}: {n}", dir.display()),
                 );
+            }
+            EngineCommand::OpenLogFolder => {
+                for dir in self.log_folders() {
+                    let inputs = self.inputs.clone();
+                    std::thread::spawn(move || {
+                        if let Err(e) = folder::show(&dir) {
+                            let said = format!("{}: {e}", dir.display());
+                            let _ = inputs.send(Input::FolderFailed(said));
+                        }
+                    });
+                }
             }
             EngineCommand::DxCall(call) => {
                 let call = call.trim().to_ascii_uppercase();
@@ -1796,6 +1963,9 @@ impl State {
         }
         if old.cty_file != s.cty_file || old.log_file != s.log_file {
             self.load_worked();
+            self.events.send(EngineEvent::LogbookChanged);
+        } else if old.site.enabled != s.site.enabled {
+            self.events.send(EngineEvent::LogbookChanged);
         }
         self.update_split();
         self.warn_split();
@@ -2121,6 +2291,20 @@ impl State {
         s.dir
             .clone()
             .unwrap_or_else(|| self.dir.join(settings::SAVE_DIR))
+    }
+
+    /// The folders "Open log directory" shows: the log's, the one with the program's own log, and
+    /// the recordings', each unless it is in one before it.
+    fn log_folders(&self) -> Vec<PathBuf> {
+        let log = self.log_path();
+        let log = log.parent().unwrap_or(&self.dir).to_path_buf();
+        let mut folders = vec![log];
+        for dir in [self.dir.clone(), self.save_dir()] {
+            if !folders.iter().any(|f| dir.starts_with(f)) {
+                folders.push(dir);
+            }
+        }
+        folders
     }
 
     /// "Save": a period heard on the air goes to a file now ("Save all"), or once anything is
@@ -4053,8 +4237,13 @@ impl State {
 
     /// The log, the programs on UDP, the ADIF broadcast and the site.
     fn record(&mut self, qso: &Qso, adif: &str, start_ms: i64, end_ms: i64) {
-        if let Err(e) = append_log(&self.log_path(), adif) {
-            self.notice(Level::Error, format!("{}: {e}", self.log_path().display()));
+        match append_log(&self.log_path(), adif) {
+            Ok(()) => {
+                for r in adif::parse(adif) {
+                    self.logbook.add(&r, &self.cty);
+                }
+            }
+            Err(e) => self.notice(Level::Error, format!("{}: {e}", self.log_path().display())),
         }
         self.worked.add_qso(qso, &self.cty);
         let record = adif.strip_suffix(" <eor>").unwrap_or(adif);
@@ -4109,6 +4298,7 @@ impl State {
             self.events
                 .send(EngineEvent::Site(self.site_status.clone()));
         }
+        self.events.send(EngineEvent::LogbookChanged);
     }
 
     // ---- the network and the transceiver ----
@@ -4165,6 +4355,8 @@ impl State {
             return Ok(h.clone());
         }
         let h = Hamlib::load(&path)?;
+        let said = format!("{}; {}", h.version(), h.path().display());
+        self.events.note("hamlib", said);
         self.hamlib = Some((path, h.clone()));
         Ok(h)
     }
@@ -4844,6 +5036,7 @@ impl State {
         self.site_status.unsent = self.site_unsent.len();
         self.save_site_unsent();
         if sent > 0 {
+            self.events.send(EngineEvent::LogbookChanged);
             let said =
                 format!("UaHam: {sent} QSO logged while no page was connected sent to the site");
             self.notice(Level::Info, said);
@@ -5110,6 +5303,7 @@ mod tests {
         let events = Events {
             tx: ev_tx,
             spectrum: Arc::default(),
+            log: None,
         };
         let mut state = State::new(dir.clone(), tx, events, Vec::new());
         let folder = dir.join(hamlib_update::FOLDER);
@@ -5193,6 +5387,7 @@ mod tests {
         let events = Events {
             tx: ev_tx,
             spectrum: Arc::default(),
+            log: None,
         };
         let mut state = State::new(dir.clone(), tx, events, Vec::new());
         let tuning = |rx: &mpsc::Receiver<EngineEvent>| {
@@ -5323,6 +5518,7 @@ mod tests {
         let events = Events {
             tx: ev_tx,
             spectrum: Arc::default(),
+            log: None,
         };
         let mut state = State::new(dir.clone(), tx, events, Vec::new());
         state.command(EngineCommand::TxLevel(-12.5));
@@ -5563,6 +5759,7 @@ United States:            05:  08:  NA:   37.60:    91.87:     5.0:  K:
         let events = Events {
             tx: ev_tx,
             spectrum: Arc::default(),
+            log: None,
         };
         let mut state = State::new(dir.clone(), tx, events, Vec::new());
         assert_eq!(state.settings.waterfall, Waterfall::default());
@@ -5652,6 +5849,7 @@ United States:            05:  08:  NA:   37.60:    91.87:     5.0:  K:
         let events = Events {
             tx: ev_tx,
             spectrum: Arc::default(),
+            log: None,
         };
         let mut state = State::new(dir.clone(), tx, events, Vec::new());
         assert_eq!(state.settings.recordings, Recordings::default());
@@ -5708,6 +5906,7 @@ United States:            05:  08:  NA:   37.60:    91.87:     5.0:  K:
         let events = Events {
             tx: ev_tx,
             spectrum: Arc::default(),
+            log: None,
         };
         let mut state = State::new(dir.clone(), tx, events, Vec::new());
         let status = |rx: &mpsc::Receiver<EngineEvent>| {
@@ -5771,6 +5970,7 @@ United States:            05:  08:  NA:   37.60:    91.87:     5.0:  K:
         let events = Events {
             tx: ev_tx,
             spectrum: Arc::default(),
+            log: None,
         };
         let mut state = State::new(dir.clone(), tx, events, Vec::new());
         state.start_udp();
@@ -5853,10 +6053,11 @@ United States:            05:  08:  NA:   37.60:    91.87:     5.0:  K:
 
         // The program started again, and the site's page opened.
         let (tx, _rx) = mpsc::channel();
-        let (ev_tx, _ev_rx) = mpsc::channel();
+        let (ev_tx, ev_rx) = mpsc::channel();
         let events = Events {
             tx: ev_tx,
             spectrum: Arc::default(),
+            log: None,
         };
         let mut state = State::new(dir.clone(), tx, events, Vec::new());
         state.start_site();
@@ -5877,6 +6078,223 @@ United States:            05:  08:  NA:   37.60:    91.87:     5.0:  K:
         assert_eq!(qso["payload"]["workedCallsign"], "K1ABC");
         assert_eq!((state.site_status.sent, state.site_status.unsent), (1, 0));
         assert!(!dir.join(SITE_UNSENT).exists());
+        let told = ev_rx.try_iter().any(|e| e == EngineEvent::LogbookChanged);
+        assert!(told, "the QSO waits no more");
+    }
+
+    /// The log and the recordings are in one folder unless the settings part them.
+    #[test]
+    fn the_folders_of_the_log_and_of_the_recordings_are_shown() {
+        let (mut state, _ev_rx, dir) = ur3pki("engine-log-folder", Settings::default());
+        assert_eq!(state.log_folders(), std::slice::from_ref(&dir));
+        let elsewhere = dir.with_file_name("recordings");
+        state.settings.save.dir = Some(elsewhere.clone());
+        assert_eq!(state.log_folders(), [dir.clone(), elsewhere.clone()]);
+        state.settings.log_file = Some(elsewhere.join("my.adi"));
+        assert_eq!(state.log_folders(), [elsewhere, dir.clone()]);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    /// A QSO another program writes into the log while one is changed in it is not lost.
+    #[test]
+    fn a_log_another_program_is_writing_is_left_to_it() {
+        let dir = temp_dir("engine-logbook-shared");
+        let path = dir.join(settings::LOG_FILE);
+        fs::write(&path, "one\n").unwrap();
+        let written = rewrite_log(&path, |text| {
+            fs::write(&path, format!("{text}two\n")).unwrap();
+            Ok::<_, Kept>(String::new())
+        });
+        assert!(written.is_err());
+        assert_eq!(fs::read_to_string(&path).unwrap(), "one\ntwo\n");
+        assert!(!dir.join(format!("{}.new", settings::LOG_FILE)).exists());
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    /// The window "QSO log": it is told when the log is not what it was, a QSO just logged is in
+    /// it at once, and the one that waits for the site's page says so until the page has it. The
+    /// QSOs with an excluded country are in it as any other: they are made already.
+    #[test]
+    fn the_log_is_looked_through_as_it_grows() {
+        let mut s = Settings::default();
+        s.site.port = 0;
+        s.filter = excluding(true, &["DL"]);
+        let (mut state, ev_rx, dir) = ur3pki("engine-logbook", s);
+        let path = dir.join(settings::LOG_FILE);
+        let older = "<call:6>DL2XYZ <mode:3>FT8 <band:3>20m <qso_date:8>20201220 \
+                     <time_on:6>101500 <eor>\n";
+        fs::write(&path, older).unwrap();
+        let changed = |rx: &mpsc::Receiver<EngineEvent>| {
+            rx.try_iter()
+                .filter(|e| *e == EngineEvent::LogbookChanged)
+                .count()
+        };
+        state.command(EngineCommand::RescanLog);
+        assert_eq!(changed(&ev_rx), 1);
+        state.start_site();
+        state.log(Contact {
+            call: "K1ABC".into(),
+            grid: Grid::parse("FN42"),
+            rst_sent: "-12".into(),
+            rst_rcvd: "+05".into(),
+            first: 1_796_379_300 / 15,
+            last: 1_796_379_300 / 15 + 3,
+        });
+        assert_eq!(changed(&ev_rx), 1);
+        let ask = |state: &mut State| {
+            let query = logbook::Query {
+                asker: "window".into(),
+                ..logbook::Query::default()
+            };
+            state.command(EngineCommand::Logbook(query.clone()));
+            let found = ev_rx.try_iter().find_map(|e| match e {
+                EngineEvent::Logbook(found) => Some(found),
+                _ => None,
+            });
+            let found = found.unwrap();
+            assert_eq!(found.query, query);
+            let lines = found.entries.iter();
+            lines
+                .map(|e| (e.call.clone(), e.time_s, e.waiting))
+                .collect::<Vec<_>>()
+        };
+        let old = ("DL2XYZ".to_string(), Some(1_608_459_300), false);
+        let new = |waiting| ("K1ABC".to_string(), Some(1_796_379_300), waiting);
+        assert_eq!(ask(&mut state), [new(true), old.clone()]);
+
+        // The site turned off: nothing waits for its page.
+        let mut s = state.settings.clone();
+        s.site.enabled = false;
+        state.command(EngineCommand::Settings(Box::new(s)));
+        assert_eq!(changed(&ev_rx), 1);
+        assert_eq!(ask(&mut state), [new(false), old.clone()]);
+
+        // A QSO that could not be written is not in the log, and not in the window either.
+        fs::remove_file(&path).unwrap();
+        fs::create_dir(&path).unwrap();
+        state.log(Contact {
+            call: "DL1ABC".into(),
+            grid: None,
+            rst_sent: "-12".into(),
+            rst_rcvd: "+05".into(),
+            first: 1_796_379_360 / 15,
+            last: 1_796_379_360 / 15 + 3,
+        });
+        assert_eq!(ask(&mut state), [new(false), old]);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    /// A QSO changed or deleted in the window "QSO log" is changed in the log file and nowhere
+    /// else: the site's queue keeps it as it was logged, and no program hears of it. What was
+    /// worked before is by the log as it now is, and the file as it was is kept.
+    #[test]
+    fn a_qso_is_changed_and_deleted_in_the_log_file_alone() {
+        let mut s = Settings::default();
+        s.site.port = 0;
+        let (mut state, ev_rx, dir) = ur3pki("engine-logbook-edit", s);
+        state.start_site();
+        let path = dir.join(settings::LOG_FILE);
+        for (call, first) in [("K1ABC", 1_796_379_300), ("DL1ABC", 1_796_379_360)] {
+            state.log(Contact {
+                call: call.into(),
+                grid: Grid::parse("FN42"),
+                rst_sent: "-12".into(),
+                rst_rcvd: "+05".into(),
+                first: first / 15,
+                last: first / 15 + 3,
+            });
+        }
+        let both = fs::read_to_string(&path).unwrap();
+        let queue = fs::read_to_string(dir.join(SITE_UNSENT)).unwrap();
+        let entries = |state: &State| {
+            state
+                .logbook
+                .find(&logbook::Query::default(), state.now_s().cast_signed())
+                .entries
+        };
+        let _ = ev_rx.try_iter().count();
+        let told = |rx: &mpsc::Receiver<EngineEvent>| rx.try_iter().collect::<Vec<_>>();
+
+        let e = entries(&state).remove(0);
+        assert_eq!(e.call, "DL1ABC");
+        let edit = |call: &str| logbook::Edit {
+            id: e.id,
+            call: call.into(),
+            time_s: e.time_s,
+            mode: e.mode.clone(),
+            freq: e.freq.clone(),
+            rst_sent: e.rst_sent.clone(),
+            rst_rcvd: e.rst_rcvd.clone(),
+            grid: e.grid.clone(),
+            comment: e.comment.clone(),
+        };
+        state.command(EngineCommand::EditQso(Box::new(edit("nothing"))));
+        assert!(matches!(&told(&ev_rx)[..], [EngineEvent::Notice(n)] if n.level == Level::Warning));
+        assert_eq!(fs::read_to_string(&path).unwrap(), both);
+
+        state.command(EngineCommand::EditQso(Box::new(edit("DL2ABC"))));
+        assert_eq!(told(&ev_rx), [EngineEvent::LogbookChanged]);
+        let changed = both.replace("<call:6>DL1ABC", "<call:6>DL2ABC");
+        assert_eq!(fs::read_to_string(&path).unwrap(), changed);
+        let backup = dir.join(format!("{}.bak", settings::LOG_FILE));
+        assert_eq!(fs::read_to_string(&backup).unwrap(), both);
+        let any = adif::On::default();
+        assert!(state.worked.call("DL2ABC", any) && !state.worked.call("DL1ABC", any));
+
+        // The number the QSO had is no one's now: nothing is deleted, and the window asks again.
+        state.command(EngineCommand::DeleteQso(e.id));
+        assert_eq!(fs::read_to_string(&path).unwrap(), changed);
+        assert_eq!(told(&ev_rx).last(), Some(&EngineEvent::LogbookChanged));
+
+        let id = entries(&state)[0].id;
+        state.command(EngineCommand::DeleteQso(id));
+        assert_eq!(told(&ev_rx), [EngineEvent::LogbookChanged]);
+        let first = both.split_inclusive('\n').take(3).collect::<String>();
+        assert_eq!(fs::read_to_string(&path).unwrap(), first);
+        assert!(!state.worked.call("DL2ABC", any) && state.worked.call("K1ABC", any));
+        assert_eq!(entries(&state).len(), 1);
+        assert_eq!(
+            fs::read_to_string(dir.join(SITE_UNSENT)).unwrap(),
+            queue,
+            "the site's QSOs wait as they were logged"
+        );
+        assert!(!dir.join(format!("{}.new", settings::LOG_FILE)).exists());
+
+        // A file that does not read is not written.
+        fs::write(&path, [0xff, 0xfe, b'x']).unwrap();
+        let id = entries(&state)[0].id;
+        state.command(EngineCommand::DeleteQso(id));
+        assert!(matches!(&told(&ev_rx)[..], [EngineEvent::Notice(n)] if n.level == Level::Error));
+        assert_eq!(fs::read(&path).unwrap(), [0xff, 0xfe, b'x']);
+        let _ = fs::remove_dir_all(&dir);
+
+        // A QSO is not made one with a station of an excluded country (rule 13).
+        let (mut state, ev_rx, dir) = filtering(
+            "engine-logbook-excluded",
+            excluding(true, &["DL"]),
+            Settings::default(),
+        );
+        let log =
+            "<call:5>K1ABC <mode:3>FT8 <band:3>20m <qso_date:8>20261220 <time_on:6>101500 <eor>\n";
+        fs::write(dir.join(settings::LOG_FILE), log).unwrap();
+        state.command(EngineCommand::RescanLog);
+        let _ = ev_rx.try_iter().count();
+        let id = entries(&state)[0].id;
+        state.command(EngineCommand::EditQso(Box::new(logbook::Edit {
+            id,
+            ..edit("DL2XYZ")
+        })));
+        assert_eq!(
+            warnings(&ev_rx),
+            [
+                "DL2XYZ: the country filter excludes Fed. Rep. of Germany, and its stations are not worked"
+            ]
+        );
+        assert_eq!(
+            fs::read_to_string(dir.join(settings::LOG_FILE)).unwrap(),
+            log
+        );
+        let _ = fs::remove_dir_all(&dir);
     }
 
     /// A QSO the operator logs by hand ("Log QSO") goes where a completed one goes, with what the
@@ -6023,6 +6441,7 @@ United States:            05:  08:  NA:   37.60:    91.87:     5.0:  K:
         let events = Events {
             tx: ev_tx,
             spectrum: Arc::default(),
+            log: None,
         };
         (State::new(dir.clone(), tx, events, Vec::new()), ev_rx, dir)
     }
@@ -6180,6 +6599,7 @@ United States:            05:  08:  NA:   37.60:    91.87:     5.0:  K:
         let events = Events {
             tx: ev_tx,
             spectrum: Arc::default(),
+            log: None,
         };
         let mut state = State::new(dir.clone(), tx, events, Vec::new());
         let clocks = |rx: &mpsc::Receiver<EngineEvent>| {
@@ -6701,6 +7121,7 @@ United States:            05:  08:  NA:   37.60:    91.87:     5.0:  K:
         let events = Events {
             tx: ev_tx,
             spectrum: Arc::default(),
+            log: None,
         };
         let mut state = State::new(dir.clone(), tx, events, Vec::new());
         // What the engine hears, taken in until the transceiver's state is as `until` wants: how
@@ -7804,6 +8225,7 @@ United States:            05:  08:  NA:   37.60:    91.87:     5.0:  K:
         let events = Events {
             tx,
             spectrum: spectrum.clone(),
+            log: None,
         };
         let (seen_tx, seen) = mpsc::channel();
         let window = EngineEvents {
@@ -8837,6 +9259,7 @@ United States:            05:  08:  NA:   37.60:    91.87:     5.0:  K:
         let events = Events {
             tx: ev_tx,
             spectrum: Arc::default(),
+            log: None,
         };
         let state = State::new(dir.clone(), tx, events, Vec::new());
         assert!(!state.settings.hound && state.settings.mode == Mode::Ft4);
@@ -9984,8 +10407,8 @@ United States:            05:  08:  NA:   37.60:    91.87:     5.0:  K:
 
     thread_local! {
         /// The installers a test's engine would have started.
-        static STARTED: std::cell::RefCell<Vec<(PathBuf, Build)>> =
-            const { std::cell::RefCell::new(Vec::new()) };
+        static STARTED: RefCell<Vec<(PathBuf, Build)>> =
+            const { RefCell::new(Vec::new()) };
         /// Whether an installer starts, for the test of this thread.
         static STARTS: std::cell::Cell<bool> = const { std::cell::Cell::new(true) };
     }
@@ -10036,6 +10459,7 @@ United States:            05:  08:  NA:   37.60:    91.87:     5.0:  K:
         let events = Events {
             tx: ev_tx,
             spectrum: Arc::default(),
+            log: None,
         };
         let mut state = State::new(dir.to_path_buf(), tx, events, Vec::new());
         state.updates = Some(releases.updates(program));

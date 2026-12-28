@@ -58,6 +58,9 @@ fn kind(c: &EngineCommand) -> &'static str {
         EngineCommand::TxLevel(_) => "tx_level",
         EngineCommand::Waterfall(_) => "waterfall",
         EngineCommand::RescanLog => "rescan_log",
+        EngineCommand::Logbook(_) => "logbook",
+        EngineCommand::EditQso(_) => "edit_qso",
+        EngineCommand::DeleteQso(_) => "delete_qso",
         EngineCommand::EnableTx => "enable_tx",
         EngineCommand::HaltTx => "halt_tx",
         EngineCommand::Tune(_) => "tune",
@@ -69,6 +72,7 @@ fn kind(c: &EngineCommand) -> &'static str {
         EngineCommand::AddMacro(_) => "add_macro",
         EngineCommand::KeepTx5(_) => "keep_tx5",
         EngineCommand::DeleteSaved => "delete_saved",
+        EngineCommand::OpenLogFolder => "open_log_folder",
         EngineCommand::LookupCall3 => "lookup_call3",
         EngineCommand::Browse { .. } => "browse",
         EngineCommand::ModeNow => "mode_now",
@@ -101,7 +105,7 @@ fn kind(c: &EngineCommand) -> &'static str {
 /// All but `shutdown`, the window closing, which the engine ends with; `activity`, which every
 /// key and click sends ([`a_key_or_a_click_tells_the_engine_the_operator_is_there`]); and
 /// `notice`, which the server of the web page sends beside the window (`main.rs`).
-const FROM_THE_WINDOW: [&str; 60] = [
+const FROM_THE_WINDOW: [&str; 64] = [
     "settings",
     "qrz_password",
     "lotw_password",
@@ -128,6 +132,9 @@ const FROM_THE_WINDOW: [&str; 60] = [
     "tx_level",
     "waterfall",
     "rescan_log",
+    "logbook",
+    "edit_qso",
+    "delete_qso",
     "enable_tx",
     "halt_tx",
     "tune",
@@ -139,6 +146,7 @@ const FROM_THE_WINDOW: [&str; 60] = [
     "add_macro",
     "keep_tx5",
     "delete_saved",
+    "open_log_folder",
     "lookup_call3",
     "add_to_call3",
     "browse",
@@ -716,6 +724,8 @@ fn every_command_the_web_page_gives_the_window_gives_too() {
     all.extend(delete_saved_driven());
     all.extend(call3_driven());
     all.extend(browse_driven());
+    all.extend(logbook_driven());
+    all.extend(settings_saved_driven());
     all.extend(automation_driven());
     all.extend(lotw_tab_driven());
     all.extend(lotw_question_driven());
@@ -738,6 +748,171 @@ fn every_command_the_web_page_gives_the_window_gives_too() {
     assert!(missing.is_empty(), "not given from the window: {missing:?}");
     assert!(!given.contains("shutdown"));
     assert!(!given.contains("notice"));
+}
+
+/// Two QSOs of the log, the second waiting for the site, as the engine answers `query`.
+fn logbook_found(query: &logbook::Query) -> logbook::Found {
+    let entry = |id: u64, call: &str| logbook::Entry {
+        id,
+        time_s: Some(1_797_452_550),
+        call: call.into(),
+        country: Some("Germany".into()),
+        flag: Some("de".into()),
+        band: "20m".into(),
+        mode: "FT8".into(),
+        freq: "14.075500".into(),
+        rst_sent: "-10".into(),
+        rst_rcvd: "+05".into(),
+        grid: "JO62".into(),
+        km: Some(1532),
+        comment: "first".into(),
+        waiting: id == 8,
+    };
+    logbook::Found {
+        query: query.clone(),
+        entries: vec![entry(7, "DL1ABC"), entry(8, "DL2XYZ")],
+        qsos: 900,
+        calls: 800,
+        countries: 70,
+        squares: 600,
+        bands: vec!["40m".into(), "20m".into()],
+        modes: vec!["FT4".into(), "FT8".into()],
+    }
+}
+
+/// The last question about the log in `commands`.
+fn asked(commands: &[EngineCommand]) -> logbook::Query {
+    let asked = commands.iter().rev().find_map(|c| match c {
+        EngineCommand::Logbook(q) => Some(q.clone()),
+        _ => None,
+    });
+    asked.unwrap()
+}
+
+/// The window "QSO log", from the menu "View": it asks for the log, finds, orders and shows more
+/// of it, asks again when the log changes, and changes and deletes the QSO clicked on.
+fn logbook_driven() -> Vec<EngineCommand> {
+    let (mut h, sent) = window(Lang::En, &[]);
+    h.run();
+    let mut all = Vec::new();
+    h.state_mut().apply(&EngineEvent::LogbookChanged);
+    h.run();
+    assert!(
+        taken(&sent).is_empty(),
+        "nothing is asked while it is closed"
+    );
+
+    h.get_by_label("View").click();
+    h.run();
+    h.get_by_label("QSO log").click();
+    h.run();
+    let mut query = asked(&taken(&sent));
+    assert_eq!(
+        (query.sort, query.ascending),
+        (logbook::Column::Time, false)
+    );
+    h.state_mut()
+        .apply(&EngineEvent::Logbook(logbook_found(&query)));
+    h.run();
+    h.get_by_label("QSOs: 900 · callsigns: 800 · countries: 70 · squares: 600");
+    assert_eq!(h.get_all_by_label("2026-12-16 20:22").count(), 2);
+
+    // A letter typed: an answer to what was asked before it is not shown.
+    h.get_by_label("Callsign, country or square").focus();
+    h.run();
+    h.get_by_label("Callsign, country or square")
+        .type_text("zz");
+    h.run();
+    let old = std::mem::replace(&mut query, asked(&taken(&sent)));
+    assert_eq!(query.find, "zz");
+    let mut late = logbook_found(&old);
+    late.qsos = 1;
+    h.state_mut().apply(&EngineEvent::Logbook(late));
+    h.run();
+    h.get_by_label("Show more (2 of 900 shown)").click();
+    h.run();
+    query = asked(&taken(&sent));
+    assert_eq!(query.rows, 502);
+    h.get_by_label("km").click();
+    h.run();
+    query = asked(&taken(&sent));
+    assert_eq!(
+        (query.sort, query.ascending),
+        (logbook::Column::Distance, false)
+    );
+    h.state_mut()
+        .apply(&EngineEvent::Logbook(logbook_found(&query)));
+    h.state_mut().apply(&EngineEvent::LogbookChanged);
+    h.run();
+    let again = taken(&sent);
+    assert_eq!(asked(&again), query);
+    all.extend(again);
+
+    // A QSO clicked on, and a field put wrong, then right.
+    assert!(!is_enabled(&h, "Edit…"));
+    h.get_by_label("DL2XYZ 20m").click();
+    h.run();
+    h.get_by_label("Edit…").click();
+    h.run();
+    h.get_by_label("It still waits for the site, and will go there as it was logged.");
+    let grid = |h: &mut Harness<'static, Station>, text: &str| {
+        let field = h.get_all_by_label("Grid").last().unwrap();
+        field.focus();
+        h.run();
+        h.key_press_modifiers(Modifiers::COMMAND, Key::A);
+        h.get_all_by_label("Grid").last().unwrap().type_text(text);
+        h.run();
+    };
+    grid(&mut h, "ZZ");
+    assert!(!is_enabled(&h, "OK"));
+    grid(&mut h, "JO31");
+    h.get_by_label("OK").click();
+    h.run();
+    let edited = taken(&sent);
+    let entry = &logbook_found(&query).entries[1];
+    assert_eq!(
+        edited,
+        [EngineCommand::EditQso(Box::new(logbook::Edit {
+            id: 8,
+            call: "DL2XYZ".into(),
+            time_s: entry.time_s,
+            mode: "FT8".into(),
+            freq: "14.075500".into(),
+            rst_sent: "-10".into(),
+            rst_rcvd: "+05".into(),
+            grid: "JO31".into(),
+            comment: "first".into(),
+        }))]
+    );
+    all.extend(edited);
+
+    // Deleted only once the question is answered.
+    h.get_by_label("Delete…").click();
+    h.run();
+    h.get_by_label("Delete the QSO with DL2XYZ from the log?");
+    h.get_by_label("Cancel").click();
+    h.run();
+    assert!(taken(&sent).is_empty());
+    h.get_by_label("Delete…").click();
+    h.run();
+    h.get_by_label("Delete").click();
+    h.run();
+    let deleted = taken(&sent);
+    assert_eq!(deleted, [EngineCommand::DeleteQso(8)]);
+    all.extend(deleted);
+
+    // The main window works on beside it, and it closes.
+    h.key_press(Key::Escape);
+    h.run();
+    assert_eq!(taken(&sent), [EngineCommand::HaltTx]);
+    h.get_by_label("Close").click();
+    h.run();
+    assert!(h.query_by_label("DL2XYZ 20m").is_none());
+    all
+}
+
+fn is_enabled(h: &Harness<'_, Station>, name: &str) -> bool {
+    !h.get_by_label(name).accesskit_node().is_disabled()
 }
 
 /// What is new in the stand-in release: its author's text, with what a page or Markdown would
@@ -1649,6 +1824,142 @@ fn rigs() -> Rigs {
         serial_ports: vec!["/dev/ttyUSB0".into(), "/dev/ttyUSB1".into()],
         omnirig: false,
         update: None,
+    }
+}
+
+/// "Save" of the settings is there while something is changed, saves it and leaves them open;
+/// "Open log directory" is in the menu "File" and beside the folder's name.
+fn settings_saved_driven() -> Vec<EngineCommand> {
+    let (mut h, sent) = window(Lang::En, &[]);
+    h.run();
+    h.get_by_label("File").click();
+    h.run();
+    h.get_by_label("Open log directory").click();
+    h.run();
+    let mut all = taken(&sent);
+    assert_eq!(all, [EngineCommand::OpenLogFolder]);
+    h.key_press(Key::F2);
+    h.run();
+    h.get_by_label("Open log directory").click();
+    h.run();
+    assert!(taken(&sent).contains(&EngineCommand::OpenLogFolder));
+
+    let offered = |h: &Harness<'_, Station>| {
+        let save = h.query_all(by().label("Save").role(Role::Button));
+        save.filter(|n| n.rect().top() > h.get_by_label("OK").rect().top() - 5.0)
+            .count()
+            == 1
+    };
+    let save = |h: &mut Harness<'static, Station>| {
+        let button = h.get_all(by().label("Save").role(Role::Button)).last();
+        button.unwrap().click();
+        h.run();
+    };
+    h.get_by_label("General").click();
+    h.run();
+    assert!(!offered(&h), "nothing is changed");
+    let buttons = |h: &Harness<'_, Station>| ["OK", "Cancel"].map(|b| h.get_by_label(b).rect());
+    let stood = buttons(&h);
+    let rr73 = "RR73 rather than RRR";
+    h.get_by_label(rr73).click();
+    h.run();
+    assert!(offered(&h));
+    assert_eq!(buttons(&h), stood);
+    h.get_by_label(rr73).click();
+    h.run();
+    assert!(!offered(&h), "as it was");
+    h.get_by_label(rr73).click();
+    h.run();
+    // The dial turned on the transceiver meanwhile is not turned back.
+    let mut turned = settings();
+    turned.dial_hz = 7_074_000;
+    // Nor is what the automaton or the page changed.
+    turned.hold_tx = !turned.hold_tx;
+    let hold_tx = turned.hold_tx;
+    h.state_mut().apply(&EngineEvent::Settings(turned));
+    save(&mut h);
+    let sets = |sent: &Sent| {
+        let sent = taken(sent).into_iter().filter_map(|c| match c {
+            EngineCommand::Settings(s) => Some((s.rr73, s.dial_hz, s.hold_tx)),
+            _ => None,
+        });
+        sent.collect::<Vec<_>>()
+    };
+    assert_eq!(sets(&sent), [(false, 7_074_000, hold_tx)]);
+    assert!(!offered(&h));
+
+    // Still open; a password is sent once, and "Cancel" takes back only what came after "Save".
+    h.get_by_label("Callbook").click();
+    h.run();
+    h.get_by_label("Password:")
+        .set_text_value_accesskit("secret");
+    h.run();
+    assert!(offered(&h));
+    save(&mut h);
+    let given = taken(&sent);
+    assert!(given.contains(&EngineCommand::QrzPassword("secret".into())));
+    all.extend(given);
+    assert!(!offered(&h));
+    h.get_by_label("General").click();
+    h.run();
+    h.get_by_label(rr73).click();
+    h.run();
+    h.get_by_label("Cancel").click();
+    h.run();
+    assert_eq!(taken(&sent), []);
+    assert!(h.query_by_label(rr73).is_none());
+    all
+}
+
+/// macOS names every place it looked for a library in, and a transceiver's error may be as long:
+/// "Radio" breaks them into lines, and nothing of it goes past the window's edge.
+#[test]
+fn a_long_error_stays_within_the_settings_window() {
+    let tried = "'/System/Volumes/Preboot/Cryptexes/OS/opt/homebrew/lib/libhamlib.4.dylib' (no \
+                 such file), ";
+    let error = format!(
+        "dlopen(libhamlib.4.dylib, 0x0005): tried: {}",
+        tried.repeat(8)
+    );
+    let rigs = Rigs {
+        hamlib_error: Some(error.clone()),
+        ..rigs()
+    };
+    for (lang, [radio, test, cancel]) in [
+        (Lang::En, ["Radio", "Test CAT", "Cancel"]),
+        (Lang::Uk, ["Трансивер", "Перевірити CAT", "Скасувати"]),
+    ] {
+        let mut cat = settings();
+        cat.rig.kind = RigKind::Rigctld;
+        let told = [EngineEvent::Settings(cat), EngineEvent::Rigs(rigs.clone())];
+        let (mut h, _sent) = window(lang, &told);
+        h.set_size(egui::vec2(980.0, 640.0));
+        h.run();
+        h.key_press(Key::F2);
+        h.run();
+        h.get_by_label(radio).click();
+        h.run();
+        h.get_by_label(test).click();
+        h.run();
+        h.state_mut().apply(&EngineEvent::Rig(RigStatus {
+            error: Some(error.clone()),
+            ..RigStatus::default()
+        }));
+        h.run();
+        let buttons = h.get_by_label(cancel).rect();
+        // The status bar, behind the settings, has the transceiver's error after its name.
+        let long: Vec<_> = h
+            .get_all_by_label_contains("dlopen(")
+            .filter(|n| {
+                let said = n.value().or(n.accesskit_node().label());
+                said.is_some_and(|s| !s.starts_with("Rig:") && !s.starts_with("Трансивер:"))
+            })
+            .map(|n| n.rect())
+            .collect();
+        assert_eq!(long.len(), 2, "{lang:?}");
+        for r in long {
+            assert!(r.right() <= buttons.right(), "{lang:?}: {r:?}, {buttons:?}");
+        }
     }
 }
 

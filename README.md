@@ -51,6 +51,9 @@ Windows, Linux and macOS · a window or a page in the browser · free software u
 
 **Log and network**
 - ADIF log with "worked before", "Log QSO", `ALL.TXT`, and saving the periods heard as WAV.
+- "QSO log": the contacts made, in a window of their own that can stay open on another screen. Search, filters and sorting; a contact can be changed or deleted, in the log file on this computer only.
+- "Open log directory" shows the folder of the log and the recordings in the file manager, and the configuration folder where that is another one.
+- A log of the program itself, a file a day in the folder `logs` of the configuration folder, kept for 30 days: the transceiver, the sound, errors and transmissions. Send the day's file along when you report a problem. It has your callsign and the names of your devices and folders in it, and no passwords or logins.
 - UDP messages in the WSJT-X protocol, for loggers and alert programs.
 - PSK Reporter: spots, and who heard you ("Heard by").
 - QRZ.com lookups.

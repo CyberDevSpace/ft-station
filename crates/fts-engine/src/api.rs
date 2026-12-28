@@ -21,6 +21,8 @@ pub use fts_core::Mode;
 pub use fts_core::adif::{UtcTime, band_of};
 pub use fts_core::grid::Grid;
 pub use fts_core::highlight::Colours;
+/// The window "QSO log": what it asks for (`Query`) and what it is given (`Found`).
+pub use fts_core::logbook;
 /// LoTW as an interface reads and answers it: the question (`run::Question`) and the answer to
 /// it (`run::Reply`), how a request ended (`run::Summary`), where one has got to
 /// (`page::Stage`), TQSL as it was found (`tqsl::Install`).
@@ -120,6 +122,16 @@ pub enum EngineCommand {
     Waterfall(Waterfall),
     /// "Rescan ADIF Log" on the "Colors" tab: what was worked before, from the log again.
     RescanLog,
+    /// The window "QSO log": the QSOs of the log it asks for, answered with
+    /// [`EngineEvent::Logbook`].
+    Logbook(logbook::Query),
+    /// A QSO of the log put right by the operator, by its [`logbook::Entry::id`]. The log file of
+    /// this computer changes and nothing else: the site, LoTW and the programs on UDP keep the
+    /// QSO as they have it, and one that waits for the site goes there as it was logged.
+    EditQso(Box<logbook::Edit>),
+    /// A QSO taken out of the log by the operator: out of the file, as with
+    /// [`EditQso`](Self::EditQso).
+    DeleteQso(u64),
     /// "Enable Tx": the one way transmitting is allowed.
     EnableTx,
     /// "Halt Tx": stop transmitting at once, release PTT, take the permission away. Tune stops
@@ -170,6 +182,9 @@ pub enum EngineCommand {
     /// "Delete all *.wav && *.c2 files in SaveDir", once the operator has said yes: the
     /// recordings "Save" made in its folder go, and a notice says how many.
     DeleteSaved,
+    /// "Open log directory": the folder of the log in the system's file manager, and the one
+    /// "Save" writes to where that lies elsewhere, on the computer the engine runs on.
+    OpenLogFolder,
     /// A right-click on Tx5: its text stays when another station becomes the partner. Not kept
     /// over a restart.
     KeepTx5(bool),
@@ -275,6 +290,12 @@ pub enum EngineEvent {
     Tuning(Option<Tuning>),
     /// A QSO is complete and went into the log, or, with a recording, would have.
     Logged(Logged),
+    /// The QSOs [`EngineCommand::Logbook`] asked for. It goes to every interface, and each takes
+    /// the answer to its own question ([`logbook::Query::asker`]).
+    Logbook(logbook::Found),
+    /// The log, or which of its QSOs wait for a page of the site, is not what it was: a window
+    /// "QSO log" that is open asks again.
+    LogbookChanged,
     /// How many decodes the country filter has hidden since the start.
     Hidden(u64),
     /// The countries the country filter can be told of: the DXCC entities of `cty.dat`, by name.

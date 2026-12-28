@@ -52,6 +52,9 @@ const PATIENCE: Duration = Duration::from_secs(10);
 
 const INDEX_HTML: &str = include_str!("../web/index.html");
 const APP_JS: &str = include_str!("../web/app.js");
+/// The window "QSO log", which the page opens.
+const LOGBOOK_HTML: &str = include_str!("../web/logbook.html");
+const LOGBOOK_JS: &str = include_str!("../web/logbook.js");
 const STYLE_CSS: &str = include_str!("../web/style.css");
 /// The picture of the author's blog, in "About".
 const AUTHOR_PNG: &[u8] = include_bytes!("../../../assets/author.png");
@@ -333,7 +336,7 @@ struct App {
     access: Arc<Access>,
 }
 
-/// The page, its script and style, the waterfall's palettes, the default colours of decodes, the
+/// The page, its script and style, its window "QSO log", the waterfall's palettes, the default colours of decodes, the
 /// flags of the countries and where each of them is, the picture of the author's blog, and the
 /// WebSocket at `/ws`. It asks who connects ([`Reach`]), so it is served with the addresses
 /// of the connections, as [`serve`] does.
@@ -350,6 +353,14 @@ pub fn router(hub: Arc<Hub>, access: Access) -> Router {
         .route(
             "/app.js",
             get(|| async { page("text/javascript; charset=utf-8", APP_JS) }),
+        )
+        .route(
+            "/logbook.html",
+            get(|| async { page("text/html; charset=utf-8", LOGBOOK_HTML) }),
+        )
+        .route(
+            "/logbook.js",
+            get(|| async { page("text/javascript; charset=utf-8", LOGBOOK_JS) }),
         )
         .route(
             "/style.css",

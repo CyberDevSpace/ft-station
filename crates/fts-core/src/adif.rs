@@ -19,6 +19,7 @@ use std::borrow::Borrow;
 use std::collections::HashMap;
 use std::fmt::Write as _;
 use std::hash::Hash;
+use std::ops::Range;
 
 use crate::Mode;
 use crate::cty::{Continent, Cty};
@@ -37,6 +38,33 @@ impl Record {
             .iter()
             .find(|(n, _)| n.eq_ignore_ascii_case(name))
             .map(|(_, v)| v.as_str())
+    }
+
+    /// Give the field `name` this value: in its place if the record has it, else at the end. An
+    /// empty one takes the field away.
+    pub fn set(&mut self, name: &str, value: &str) {
+        let at = self
+            .fields
+            .iter()
+            .position(|(n, _)| n.eq_ignore_ascii_case(name));
+        match at {
+            Some(i) if value.is_empty() => {
+                self.fields.remove(i);
+            }
+            Some(i) => self.fields[i].1 = value.to_string(),
+            None if value.is_empty() => {}
+            None => self.fields.push((name.to_string(), value.to_string())),
+        }
+    }
+
+    /// The record: one line of all its fields, ending with `<eor>`.
+    pub fn to_adif(&self) -> String {
+        let mut t = String::new();
+        for (name, value) in &self.fields {
+            // Writing into a `String` does not fail.
+            let _ = write!(t, "<{name}:{}>{value} ", value.chars().count());
+        }
+        t + "<eor>"
     }
 
     /// The band, in lower case: the `BAND` field, or the band of `FREQ` when there is none.
@@ -75,16 +103,32 @@ impl Record {
 /// after the last `<EOR>`.
 pub fn parse(text: &str) -> Vec<Record> {
     let chars: Vec<char> = text.chars().collect();
+    places(&chars).into_iter().map(|p| p.record).collect()
+}
+
+/// A record as [`parse`] reads it, and where it stands in the text: from its first field to the
+/// end of its `<EOR>`.
+struct Place {
+    record: Record,
+    at: Range<usize>,
+    /// Its fields are all there is in it. A value longer or shorter than its length says, as one
+    /// counted in bytes, leaves a rest between the fields or has the next field in it.
+    whole: bool,
+}
+
+fn places(chars: &[char]) -> Vec<Place> {
     let lower = |c: &[char]| c.iter().collect::<String>().to_ascii_lowercase();
     let mut i = 0;
     if chars.iter().find(|c| !c.is_whitespace()) != Some(&'<') {
-        match find_tag(&chars, "<eoh>") {
+        match find_tag(chars, "<eoh>") {
             Some(at) => i = at + 5,
             None => return Vec::new(),
         }
     }
     let mut records = Vec::new();
     let mut record = Record::default();
+    let mut start = None;
+    let mut whole = true;
     while let Some(open) = chars[i..].iter().position(|&c| c == '<').map(|p| p + i) {
         let Some(close) = chars[open..]
             .iter()
@@ -94,11 +138,24 @@ pub fn parse(text: &str) -> Vec<Record> {
             break;
         };
         let tag = lower(&chars[open + 1..close]);
+        whole = start.is_none() || whole && chars[i..open].iter().all(|c| c.is_whitespace());
         i = close + 1;
+        let from = *start.get_or_insert(open);
         if tag == "eor" {
             if !record.fields.is_empty() {
-                records.push(std::mem::take(&mut record));
+                records.push(Place {
+                    record: std::mem::take(&mut record),
+                    at: from..i,
+                    whole,
+                });
             }
+            start = None;
+            continue;
+        }
+        // A header that starts with a field: its fields are no record's.
+        if tag == "eoh" {
+            record = Record::default();
+            start = None;
             continue;
         }
         let mut parts = tag.split(':');
@@ -106,14 +163,68 @@ pub fn parse(text: &str) -> Vec<Record> {
             parts.next(),
             parts.next().map(|l| l.trim().parse::<usize>()),
         ) else {
+            whole = false;
             continue;
         };
         let end = i.saturating_add(len).min(chars.len());
         let value: String = chars[i..end].iter().collect();
         i = end;
+        whole &= !has_field(&value);
         record.fields.push((name.trim().to_string(), value));
     }
     records
+}
+
+/// Whether a value has another field's `<name:length>` in it.
+fn has_field(value: &str) -> bool {
+    value.split('<').skip(1).any(|after| {
+        let tag = after.split_once('>').map(|(tag, _)| tag);
+        let length = tag.and_then(|tag| tag.split(':').nth(1));
+        length.is_some_and(|l| l.trim().parse::<usize>().is_ok())
+    })
+}
+
+/// Why a record of a log file is left as it is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Kept {
+    /// The file has no such record.
+    Gone,
+    /// Where the record ends is not sure: a length in it is counted otherwise than here, or it
+    /// has an `<EOR>` in a value. To change it could change the one after it, or lose a field.
+    Unsure,
+}
+
+/// The log `text` with the record `old` replaced by `new`, or without it when there is none.
+/// Everything else stays as it is, to the letter.
+pub fn replace(text: &str, old: &Record, new: Option<&Record>) -> Result<String, Kept> {
+    let chars: Vec<char> = text.chars().collect();
+    let Place {
+        at: place, whole, ..
+    } = places(&chars)
+        .into_iter()
+        .rev()
+        .find(|p| p.record == *old)
+        .ok_or(Kept::Gone)?;
+    let written: String = chars[place.clone()].iter().collect();
+    if written.to_ascii_lowercase().matches("<eor>").count() != 1 {
+        return Err(Kept::Unsure);
+    }
+    if new.is_some() && !whole {
+        return Err(Kept::Unsure);
+    }
+    let mut end = place.end;
+    if new.is_none() {
+        // The end of its line goes with it.
+        end += chars[end..]
+            .iter()
+            .position(|c| !matches!(c, ' ' | '\t' | '\r'))
+            .filter(|n| chars[end + n] == '\n')
+            .map_or(0, |n| n + 1);
+    }
+    let mut out: String = chars[..place.start].iter().collect();
+    out += &new.map(Record::to_adif).unwrap_or_default();
+    out.extend(&chars[end..]);
+    Ok(out)
 }
 
 fn find_tag(chars: &[char], tag: &str) -> Option<usize> {
@@ -135,35 +246,43 @@ pub fn whole_hz(x: f64) -> Option<u64> {
     (0.0..2f64.powi(64)).contains(&hz).then_some(hz as u64)
 }
 
-/// The ADIF band (`20m`) of a frequency, by the ranges of the ADIF 3.1 band list from 2190 m to
-/// 23 cm.
+/// The ADIF 3.1 band list from 2190 m to 23 cm: the names and the ranges, Hz.
+const BANDS: [(&str, u64, u64); 20] = [
+    ("2190m", 135_700, 137_800),
+    ("630m", 472_000, 479_000),
+    ("560m", 501_000, 504_000),
+    ("160m", 1_800_000, 2_000_000),
+    ("80m", 3_500_000, 4_000_000),
+    ("60m", 5_060_000, 5_450_000),
+    ("40m", 7_000_000, 7_300_000),
+    ("30m", 10_100_000, 10_150_000),
+    ("20m", 14_000_000, 14_350_000),
+    ("17m", 18_068_000, 18_168_000),
+    ("15m", 21_000_000, 21_450_000),
+    ("12m", 24_890_000, 24_990_000),
+    ("10m", 28_000_000, 29_700_000),
+    ("8m", 40_000_000, 45_000_000),
+    ("6m", 50_000_000, 54_000_000),
+    ("4m", 70_000_000, 71_000_000),
+    ("2m", 144_000_000, 148_000_000),
+    ("1.25m", 222_000_000, 225_000_000),
+    ("70cm", 420_000_000, 450_000_000),
+    ("23cm", 1_240_000_000, 1_300_000_000),
+];
+
+/// The ADIF band (`20m`) of a frequency, by the ranges of the ADIF band list.
 pub fn band_of(hz: u64) -> Option<&'static str> {
-    const BANDS: [(&str, u64, u64); 20] = [
-        ("2190m", 135_700, 137_800),
-        ("630m", 472_000, 479_000),
-        ("560m", 501_000, 504_000),
-        ("160m", 1_800_000, 2_000_000),
-        ("80m", 3_500_000, 4_000_000),
-        ("60m", 5_060_000, 5_450_000),
-        ("40m", 7_000_000, 7_300_000),
-        ("30m", 10_100_000, 10_150_000),
-        ("20m", 14_000_000, 14_350_000),
-        ("17m", 18_068_000, 18_168_000),
-        ("15m", 21_000_000, 21_450_000),
-        ("12m", 24_890_000, 24_990_000),
-        ("10m", 28_000_000, 29_700_000),
-        ("8m", 40_000_000, 45_000_000),
-        ("6m", 50_000_000, 54_000_000),
-        ("4m", 70_000_000, 71_000_000),
-        ("2m", 144_000_000, 148_000_000),
-        ("1.25m", 222_000_000, 225_000_000),
-        ("70cm", 420_000_000, 450_000_000),
-        ("23cm", 1_240_000_000, 1_300_000_000),
-    ];
     BANDS
         .iter()
         .find(|(_, lo, hi)| (*lo..=*hi).contains(&hz))
         .map(|(name, _, _)| *name)
+}
+
+/// Where `band` is in the order of the bands, the longest wave first.
+pub(crate) fn band_order(band: &str) -> Option<usize> {
+    BANDS
+        .iter()
+        .position(|(name, _, _)| name.eq_ignore_ascii_case(band))
 }
 
 /// A moment in UTC, to the second.
@@ -419,8 +538,13 @@ impl Worked {
     /// Everything in the log `text`, the entities by `cty`. A record without a callsign is passed
     /// over; one without a band or a mode counts on no band or in no mode.
     pub fn from_log(text: &str, cty: &Cty) -> Self {
+        Worked::from_records(&parse(text), cty)
+    }
+
+    /// As [`Worked::from_log`], of the records of a log read already.
+    pub fn from_records(records: &[Record], cty: &Cty) -> Self {
         let mut worked = Worked::default();
-        for r in parse(text) {
+        for r in records {
             if let Some(call) = r.get("call") {
                 let grid = r
                     .get("gridsquare")
@@ -670,6 +794,47 @@ Exported by some logger
         }
     }
 
+    /// One record changed or taken out, and the rest of the file to the letter as it was: the
+    /// header, the other programs' fields and ways of writing, a blank line.
+    #[test]
+    fn a_record_is_replaced_and_the_rest_stays() {
+        let head = "<adif_ver:5>3.1.4 <eoh>\r\n";
+        let one = "<CALL:5>K1ABC <APP_X:3:S>a<b <COMMENT:5>Привіт <EOR>\r\n";
+        let two = "<call:6>DL1ABC <mode:2>CW <eor>  \r\n\r\n";
+        let three = "<call:5>F4BYA <eor>";
+        let one = one.replace("Привіт", "Приві");
+        let text = format!("{head}{one}{two}{three}");
+        let records = parse(&text);
+        assert_eq!(records.len(), 3);
+        assert_eq!(records[0].get("adif_ver"), None, "the header's");
+
+        let cut = |r: &Record| replace(&text, r, None).unwrap();
+        assert_eq!(cut(&records[0]), format!("{head}{two}{three}"));
+        assert_eq!(cut(&records[1]), format!("{head}{one}\r\n{three}"));
+        assert_eq!(cut(&records[2]), format!("{head}{one}{two}"));
+
+        let mut new = records[0].clone();
+        new.set("call", "K1AB");
+        new.set("comment", "");
+        new.set("name", "Іван");
+        new.set("qth", "");
+        let changed = replace(&text, &records[0], Some(&new)).unwrap();
+        let line = "<call:4>K1AB <app_x:3>a<b <name:4>Іван <eor>\r\n";
+        assert_eq!(changed, format!("{head}{line}{two}{three}"));
+        assert_eq!(parse(&changed)[0], new);
+        assert_eq!(replace(&changed, &records[0], None), Err(Kept::Gone));
+    }
+
+    /// A length counted in bytes runs over the record's end: that record takes the next one in,
+    /// and neither is touched.
+    #[test]
+    fn a_record_with_no_sure_end_is_left() {
+        let text = "<call:5>K1ABC <comment:10>Дякую <eor>\n<call:6>DL1ABC <eor>\n";
+        let records = parse(text);
+        assert_eq!(records.len(), 1);
+        assert_eq!(replace(text, &records[0], None), Err(Kept::Unsure));
+    }
+
     #[test]
     fn a_qso_is_written_as_one_adif_line() {
         assert_eq!(
@@ -765,6 +930,18 @@ Exported by some logger
         /// A log comes from anywhere: whatever the text, it reads, and its records hold no more
         /// than the text has.
         #[test]
+        fn any_log_is_cut_and_only_cut(text in ".*", tail in "(<call:[0-9]>[a-z<> ]{0,6}|<eor>|\\n){0,8}") {
+            let text = text + &tail;
+            for r in parse(&text) {
+                if let Ok(cut) = replace(&text, &r, None) {
+                    prop_assert!(cut.chars().count() < text.chars().count());
+                    let left = parse(&cut).len();
+                    prop_assert!(left < parse(&text).len(), "{:?}", cut);
+                }
+            }
+        }
+
+        #[test]
         fn any_text_reads_as_a_log(text in log_like()) {
             let held: usize = parse(&text)
                 .iter()
@@ -786,5 +963,26 @@ Exported by some logger
             prop_assert_eq!(UtcTime::parse_text(&t.text()), Some(t));
             let _ = UtcTime::parse_text(&text);
         }
+    }
+
+    /// Another program counts a value's length in bytes: the rest of the record is not lost to a
+    /// change of it.
+    #[test]
+    fn a_record_not_read_whole_is_not_written_anew() {
+        for text in [
+            "<call:5>K1ABC <comment:10>Дякую <name:4>Ivan <band:3>20m <eor>",
+            "<call:5>K1ABC <comment:28>Дякую за зв'яз<name:6>Андрій <eor>",
+            "<call:5>K1ABC <comment:2>Thanks <eor>",
+            "<call:5>K1ABC <name>Ivan <eor>",
+        ] {
+            let old = parse(text).remove(0);
+            let mut new = old.clone();
+            new.set("call", "K1ABD");
+            assert_eq!(replace(text, &old, Some(&new)), Err(Kept::Unsure), "{text}");
+            assert_eq!(replace(text, &old, None), Ok(String::new()), "{text}");
+        }
+        let text = "<call:5>K1ABC\n<comment:5>a < b\t<EOR>";
+        let old = parse(text).remove(0);
+        assert!(replace(text, &old, Some(&old)).is_ok());
     }
 }

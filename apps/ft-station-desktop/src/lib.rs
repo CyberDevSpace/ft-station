@@ -9,6 +9,7 @@
 
 #![forbid(unsafe_code)]
 
+mod logbook;
 mod lotw;
 pub mod text;
 pub mod waterfall;
@@ -152,6 +153,20 @@ const LIGHT: Palette = Palette {
     zone_dark: 0.55,
 };
 
+/// Whether a key or a button of the mouse went down in the window `ctx` draws, and egui's time.
+fn pressed(ctx: &egui::Context) -> (bool, f64) {
+    ctx.input(|i| {
+        let pressed = i.events.iter().any(|e| {
+            matches!(
+                e,
+                egui::Event::Key { pressed: true, .. }
+                    | egui::Event::PointerButton { pressed: true, .. }
+            )
+        });
+        (pressed, i.time)
+    })
+}
+
 /// The colours of the look `ui` is drawn in.
 fn palette(ui: &egui::Ui) -> &'static Palette {
     if ui.visuals().dark_mode {
@@ -208,6 +223,8 @@ const COUNTRY_CHARS: std::ops::RangeInclusive<usize> = 8..=20;
 const LINE_CHARS: usize = HEADING.len() + MESSAGE_CHARS + 2 + FLAG_CHARS + 2 + 9;
 /// In "Band Activity", the number of a line in its period before it, the owner's: `NNN `.
 const NUMBER_CHARS: usize = 4;
+/// The most of what the transceiver says that the status bar shows.
+const RIG_CHARS: usize = 80;
 /// A flag as a line shows it: half the size `flags::PICTURE` has it.
 const FLAG_SIZE: egui::Vec2 = vec2(16.0, 12.0);
 /// The column of the "Pwr" slider.
@@ -293,6 +310,9 @@ enum Said {
 /// The settings window while it is open: the changes, kept apart until "Save".
 struct Draft {
     settings: Settings,
+    /// What "OK" would have given when the window opened, or at the last "Save": with nothing
+    /// changed since, there is no "Save".
+    saved: Settings,
     /// What is typed to find a country on "Country Filter", and the list shown there: every
     /// country when none.
     find: String,
@@ -314,6 +334,44 @@ struct Draft {
     lang: Lang,
     /// "Test CAT": the transceiver settings the engine runs with until the window closes.
     testing: Option<settings::Rig>,
+}
+
+impl Draft {
+    /// The settings as the window has them.
+    fn result(&self) -> Settings {
+        let mut s = self.settings.clone();
+        for text in [
+            &mut s.my_call,
+            &mut s.my_grid,
+            &mut s.qrz_user,
+            &mut s.rig.host,
+            &mut s.udp.server,
+            &mut s.adif_broadcast.server,
+            &mut s.lotw.tqsl_path,
+            &mut s.lotw.login,
+        ] {
+            *text = text.trim().to_string();
+        }
+        let dir = self.save_dir.trim();
+        s.save.dir = (!dir.is_empty()).then(|| PathBuf::from(dir));
+        s.ignore.permanent = IgnoreList::new(self.permanent.split_whitespace());
+        let list = |text: &str| {
+            let names = text.split(|c: char| c.is_whitespace() || c == ',' || c == ';');
+            names.filter(|n| !n.is_empty()).map(String::from).collect()
+        };
+        s.web.names = list(&self.names);
+        s.clock.servers = list(&self.servers);
+        // The language is the engine's, one for the window and the page.
+        s.lang = Some(self.lang);
+        s
+    }
+
+    /// Whether "Save" has anything to save. A LoTW password with no login is not kept.
+    fn changed(&self) -> bool {
+        let now = self.result();
+        let lotw_password = !self.lotw_password.is_empty() && !now.lotw.login.is_empty();
+        now != self.saved || !self.password.is_empty() || lotw_password
+    }
 }
 
 /// The "Log QSO" window while it is open: its fields as typed.
@@ -464,6 +522,8 @@ pub struct Station {
     /// question, and each starts with its "do not ask again" box empty.
     lotw_asked: Option<String>,
     lotw_quiet: bool,
+    /// The window "QSO log", beside this one.
+    logbook: logbook::Logbook,
 }
 
 impl Station {
@@ -530,6 +590,7 @@ impl Station {
             author: None,
             lotw_asked: None,
             lotw_quiet: false,
+            logbook: logbook::Logbook::default(),
         }
     }
 
@@ -567,6 +628,8 @@ impl Station {
             EngineEvent::Transmit(t) if t.on => self.last_tx = Some(t.text.clone()),
             EngineEvent::Settings(s) => self.lotw_quiet_kept(s),
             EngineEvent::Quit => self.quit = true,
+            EngineEvent::Logbook(found) => self.logbook.answer(found),
+            EngineEvent::LogbookChanged => self.logbook.changed(),
             _ => {}
         }
         self.view.apply(event);
@@ -654,6 +717,9 @@ impl Station {
         self.update_window(&ctx, t);
         // Last, and so over every other window.
         self.lotw_window(&ctx, t);
+        // A window of its own: nothing here waits for it.
+        let flags = self.flags.as_ref().map(|f| f.id());
+        self.logbook.show(&ctx, t, flags, &mut self.outbox);
 
         for c in std::mem::take(&mut self.outbox) {
             (self.commands)(c);
@@ -680,16 +746,7 @@ impl Station {
     /// Every key and click in the window restarts the Tx watchdog, the engine told at most once
     /// a second.
     fn activity(&mut self, ctx: &egui::Context) {
-        let (pressed, now) = ctx.input(|i| {
-            let pressed = i.events.iter().any(|e| {
-                matches!(
-                    e,
-                    egui::Event::Key { pressed: true, .. }
-                        | egui::Event::PointerButton { pressed: true, .. }
-                )
-            });
-            (pressed, i.time)
-        });
+        let (pressed, now) = pressed(ctx);
         if pressed && now - self.active_at >= 1.0 {
             self.active_at = now;
             self.outbox.push(EngineCommand::Activity);
@@ -788,6 +845,14 @@ impl Station {
                     self.confirm_delete = true;
                     ui.close();
                 }
+                if ui
+                    .button(t.open_log_dir)
+                    .on_hover_text(t.open_log_dir_tip)
+                    .clicked()
+                {
+                    self.outbox.push(EngineCommand::OpenLogFolder);
+                    ui.close();
+                }
                 ui.separator();
                 if ui
                     .add(egui::Button::new(t.settings_menu).shortcut_text("F2"))
@@ -803,8 +868,8 @@ impl Station {
             });
             // The menu "View": "Wide Graph" shows the waterfall or hides it, in the window
             // and on the page alike (the owner, 2026-12-18); hidden, the window is drawn a few
-            // times a second instead of with every line of it. Its last item, "Use Dark Style",
-            // the look of both.
+            // times a second instead of with every line of it. "QSO log" opens the log in a window
+            // of its own. The last item is "Use Dark Style", the look of both.
             ui.menu_button(t.view_menu, |ui| {
                 let mut shown = !self.view.settings.waterfall.hidden;
                 if ui.checkbox(&mut shown, t.wide_graph).changed() {
@@ -812,6 +877,10 @@ impl Station {
                         hidden: !shown,
                         ..self.view.settings.waterfall.clone()
                     }));
+                    ui.close();
+                }
+                if ui.button(t.logbook).clicked() {
+                    self.logbook.open(ui.ctx());
                     ui.close();
                 }
                 let mut dark = self.view.settings.dark_style;
@@ -2195,7 +2264,14 @@ impl Station {
                 indicator(ui, fill(t.last_tx, &[last]), None, pal.text);
             }
             let (rig, colour) = rig_summary(v, t, pal);
-            indicator(ui, rig, None, colour);
+            // An error as long as macOS makes them would push the rest out of the window: whole in
+            // the tip.
+            if rig.chars().count() > RIG_CHARS {
+                let start: String = rig.chars().take(RIG_CHARS).collect();
+                indicator(ui, format!("{start}…"), None, colour).on_hover_text(rig);
+            } else {
+                indicator(ui, rig, None, colour);
+            }
             if let Some(does) = filter_does(&v.settings.filter, t) {
                 indicator(
                     ui,
@@ -2341,7 +2417,8 @@ impl Station {
         self.outbox.push(EngineCommand::ListRigs);
         let settings = self.view.settings.clone();
         let save_dir = settings.save.dir.as_ref().map(|d| d.display().to_string());
-        self.draft = Some(Draft {
+        let mut draft = Draft {
+            saved: settings.clone(),
             find: String::new(),
             listed: None,
             save_dir: save_dir.unwrap_or_default(),
@@ -2355,7 +2432,9 @@ impl Station {
             lotw_password: String::new(),
             lang: self.lang(),
             testing: None,
-        });
+        };
+        draft.saved = draft.result();
+        self.draft = Some(draft);
     }
 
     fn open_recordings(&mut self) {
@@ -2418,6 +2497,9 @@ impl Station {
         let mut radio = Vec::new();
         let default_save = self.view.config_dir.join(SAVE_DIR).display().to_string();
         let mut done = None;
+        let mut save = false;
+        let mut open_folder = false;
+        let changed = d.changed();
         let mut rescan = false;
         let mut test_alert = false;
         let mut browse = None;
@@ -2515,17 +2597,28 @@ impl Station {
             });
             ui.separator();
             // The folder on the left, and the buttons on the right in the order Windows gives
-            // them, in one row under the page.
+            // them, in one row under the page. "Save", which leaves the window open, is there
+            // while there is something to save, and moves neither of the others.
             let dir = fill(t.config_dir, &[&self.view.config_dir.display()]);
-            let folder = |ui: &mut egui::Ui| ui.label(RichText::new(dir).color(pal.dim).small());
-            let (_, pressed) = egui::Sides::new()
-                .shrink_left()
-                .truncate()
-                .show(ui, folder, |ui| {
-                    let cancel = ui.button(t.cancel).clicked();
-                    let ok = ui.button(t.ok).clicked();
-                    (ok || cancel).then_some(ok)
-                });
+            let folder = |ui: &mut egui::Ui| {
+                let open = ui.button(t.open_log_dir).on_hover_text(t.open_log_dir_tip);
+                open_folder = open.clicked();
+                ui.label(RichText::new(dir).color(pal.dim).small());
+            };
+            let ((), pressed) =
+                egui::Sides::new()
+                    .shrink_left()
+                    .truncate()
+                    .show(ui, folder, |ui| {
+                        let cancel = ui.button(t.cancel).clicked();
+                        let ok = ui.button(t.ok).clicked();
+                        save = changed
+                            && ui
+                                .button(t.save_settings)
+                                .on_hover_text(t.save_settings_tip)
+                                .clicked();
+                        (ok || cancel).then_some(ok)
+                    });
             if pressed.is_some() {
                 done = pressed;
             }
@@ -2536,10 +2629,16 @@ impl Station {
         if test_alert {
             self.outbox.push(EngineCommand::TestAlert);
         }
+        if open_folder {
+            self.outbox.push(EngineCommand::OpenLogFolder);
+        }
         if let Some((purpose, from)) = browse {
             self.start_browse(purpose, from);
         }
         self.outbox.append(&mut radio);
+        if save {
+            self.save_settings(&mut d);
+        }
         // The settings saved end "Test CAT" in the engine; closed without, it ends here.
         let tested = d.testing.is_some();
         // Esc is "Cancel". A click beside the window does nothing: it would lose what was
@@ -2550,7 +2649,7 @@ impl Station {
                 && ctx.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Escape))
         };
         match done {
-            Some(true) => self.save_settings(d),
+            Some(true) => self.save_settings(&mut d),
             Some(false) => {}
             None if escaped() => {}
             None => {
@@ -2563,38 +2662,25 @@ impl Station {
         }
     }
 
-    fn save_settings(&mut self, d: Draft) {
-        let mut s = d.settings;
-        for text in [
-            &mut s.my_call,
-            &mut s.my_grid,
-            &mut s.qrz_user,
-            &mut s.rig.host,
-            &mut s.udp.server,
-            &mut s.adif_broadcast.server,
-            &mut s.lotw.tqsl_path,
-            &mut s.lotw.login,
-        ] {
-            *text = text.trim().to_string();
-        }
-        let dir = d.save_dir.trim();
-        s.save.dir = (!dir.is_empty()).then(|| PathBuf::from(dir));
-        s.ignore.permanent = IgnoreList::new(d.permanent.split_whitespace());
-        let list = |text: &str| {
-            let names = text.split(|c: char| c.is_whitespace() || c == ',' || c == ';');
-            names.filter(|n| !n.is_empty()).map(String::from).collect()
-        };
-        s.web.names = list(&d.names);
-        s.clock.servers = list(&d.servers);
-        // The language is the engine's, one for the window and the page.
-        s.lang = Some(d.lang);
+    /// The settings as the window has them go to the engine, which ends "Test CAT" with them.
+    fn save_settings(&mut self, d: &mut Draft) {
+        let result = d.result();
+        // What the transceiver, the automaton and the page changed while the window was open
+        // stays, but for what was changed in the window.
+        let s = result.changed_over(&d.saved, &self.view.settings);
+        d.saved = result;
+        d.testing = None;
+        // Another "Save" may come before the engine says that it has these.
+        self.view.settings = s.clone();
         // The LoTW password is kept for the login, which the settings before it carry.
-        let lotw_password = (!d.lotw_password.is_empty() && !s.lotw.login.is_empty())
-            .then(|| EngineCommand::LotwPassword(Password::new(d.lotw_password)));
+        let lotw_password = std::mem::take(&mut d.lotw_password);
+        let lotw_password = (!lotw_password.is_empty() && !s.lotw.login.is_empty())
+            .then(|| EngineCommand::LotwPassword(Password::new(lotw_password)));
         self.outbox.push(EngineCommand::Settings(Box::new(s)));
         self.outbox.extend(lotw_password);
-        if !d.password.is_empty() {
-            self.outbox.push(EngineCommand::QrzPassword(d.password));
+        let password = std::mem::take(&mut d.password);
+        if !password.is_empty() {
+            self.outbox.push(EngineCommand::QrzPassword(password));
         }
     }
 
@@ -4467,6 +4553,12 @@ fn loose(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui)) {
     egui::Frame::new().inner_margin(7).show(ui, add);
 }
 
+/// A text of any length, broken into lines at the window's edge: in a row or a grid a label is one
+/// line, and the window would grow with it past both edges of the screen.
+fn broken(ui: &mut egui::Ui, text: RichText) -> egui::Response {
+    ui.add(egui::Label::new(text).wrap())
+}
+
 /// Rows of a name and a field, the names in a column.
 fn form(ui: &mut egui::Ui, id: &str, add: impl FnOnce(&mut egui::Ui)) {
     egui::Grid::new(id)
@@ -4750,7 +4842,7 @@ fn radio_tab(
         }
         // The transceiver's error, while it is tested.
         if let (true, Some(e)) = (tested, &status.error) {
-            ui.label(RichText::new(e).color(pal.error));
+            broken(ui, RichText::new(e).color(pal.error));
         }
     });
     let r = &mut d.settings.rig;
@@ -4864,9 +4956,9 @@ fn radio_tab(
                 } else {
                     t.hamlib_missing
                 };
-                ui.label(RichText::new(fill(missing, &[e])).color(pal.warning))
+                broken(ui, RichText::new(fill(missing, &[e])).color(pal.warning))
             }
-            Some(l) => ui.label(RichText::new(&l.hamlib).color(pal.dim)),
+            Some(l) => broken(ui, RichText::new(&l.hamlib).color(pal.dim)),
             None => ui.label(""),
         };
         ui.end_row();
@@ -4905,7 +4997,7 @@ fn hamlib_update(ui: &mut egui::Ui, u: &HamlibUpdate, commands: &mut Vec<EngineC
         } else {
             replaced
         };
-        ui.label(RichText::new(replaced).color(pal.dim));
+        broken(ui, RichText::new(replaced).color(pal.dim));
         ui.end_row();
     }
     let said = match &u.error {
@@ -4916,7 +5008,7 @@ fn hamlib_update(ui: &mut egui::Ui, u: &HamlibUpdate, commands: &mut Vec<EngineC
     };
     if let Some(said) = said {
         ui.label("");
-        ui.label(said);
+        broken(ui, said);
         ui.end_row();
     }
 }

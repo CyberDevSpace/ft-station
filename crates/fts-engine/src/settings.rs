@@ -14,6 +14,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 
 use fts_core::Mode;
 /// The audio alerts, for an interface that sets them.
@@ -277,7 +278,39 @@ impl Default for Display {
     }
 }
 
+/// `mine` where it is not as it was in `base`, `now` elsewhere: field by field, a list whole.
+fn merged(base: &Value, mine: &Value, now: &Value) -> Value {
+    if mine == base {
+        return now.clone();
+    }
+    let (Value::Object(b), Value::Object(m), Value::Object(n)) = (base, mine, now) else {
+        return mine.clone();
+    };
+    let mut all = n.clone();
+    all.retain(|key, _| m.contains_key(key) || !b.contains_key(key));
+    for (key, mine) in m {
+        let value = match (b.get(key), n.get(key)) {
+            (Some(base), Some(now)) => merged(base, mine, now),
+            (Some(base), None) if base == mine => continue,
+            _ => mine.clone(),
+        };
+        all.insert(key.clone(), value);
+    }
+    Value::Object(all)
+}
+
 impl Settings {
+    /// The settings `now` with what was changed in these since they were `base`: a dialog that
+    /// stood open does not take back what the automaton, the transceiver or another interface
+    /// changed meanwhile.
+    pub fn changed_over(&self, base: &Settings, now: &Settings) -> Settings {
+        let value = serde_json::to_value::<&Settings>;
+        let (Ok(base), Ok(mine), Ok(now)) = (value(base), value(self), value(now)) else {
+            return self.clone();
+        };
+        serde_json::from_value(merged(&base, &mine, &now)).unwrap_or_else(|_| self.clone())
+    }
+
     /// The locator, if the one set is one.
     pub fn grid(&self) -> Option<Grid> {
         Grid::parse(&self.my_grid)
@@ -1126,7 +1159,7 @@ pub fn load(dir: &Path) -> Loaded {
     };
     match serde_json::from_str::<Stored>(&text) {
         Ok(mut stored) => {
-            let file = serde_json::from_str::<serde_json::Value>(&text).unwrap_or_default();
+            let file = serde_json::from_str::<Value>(&text).unwrap_or_default();
             // `rigctld` keyed PTT by CAT before the PTT method was a setting.
             let rig = &mut stored.settings.rig;
             if rig.kind == RigKind::Rigctld && file.pointer("/rig/ptt").is_none() {
@@ -1453,7 +1486,7 @@ mod tests {
         };
         save(&dir, &s, "").unwrap();
         assert_eq!(load(&dir).settings.lotw, s.lotw);
-        let file: serde_json::Value =
+        let file: Value =
             serde_json::from_str(&fs::read_to_string(dir.join(SETTINGS_FILE)).unwrap()).unwrap();
         let keys: Vec<&String> = file["lotw"].as_object().unwrap().keys().collect();
         assert_eq!(keys, ["login", "stations", "tqsl_path"]);
@@ -1503,5 +1536,28 @@ mod tests {
         let tidy = lotw.clone();
         lotw.tidy();
         assert_eq!(lotw, tidy);
+    }
+
+    /// Two changed the settings at once, each something else: both changes stay, and of what both
+    /// changed, the one saved now.
+    #[test]
+    fn a_dialog_takes_back_nothing_it_did_not_change() {
+        let base = Settings::default();
+        let mut mine = base.clone();
+        mine.rig.model_name = "Icom IC-7300".into();
+        mine.rx_hz = 700;
+        mine.save.dir = Some("records".into());
+        let mut now = base.clone();
+        now.rig.port = 4533;
+        now.rx_hz = 900;
+        now.hold_tx = !now.hold_tx;
+        now.macros.push("TNX".into());
+        let mut both = now.clone();
+        both.rig.model_name = "Icom IC-7300".into();
+        both.rx_hz = 700;
+        both.save.dir = Some("records".into());
+        assert_eq!(mine.changed_over(&base, &now), both);
+        assert_eq!(base.changed_over(&base, &now), now);
+        assert_eq!(mine.changed_over(&base, &base), mine);
     }
 }

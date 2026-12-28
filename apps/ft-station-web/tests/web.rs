@@ -22,7 +22,7 @@ use fts_engine::api::{
     CatPort, Country, DecodeEvent, FreeBy, FreeCause, FreeChoice, Grid, HamlibUpdate, Kept, Level,
     LoginCheck, LotwRun, LotwStatus, Marks, Mode, Notes, Notice, Password, QsoEntry, RigModel,
     Rigs, SpectrumRow, Tx, UpdateCheck, UpdateFailure, UpdateFile, UpdateOffer, UpdateStatus,
-    UpdateStep, UtcTime, Wave, Way,
+    UpdateStep, UtcTime, Wave, Way, logbook,
 };
 use fts_engine::highlight::Highlighting;
 use fts_engine::settings::{
@@ -280,6 +280,8 @@ async fn a_page_gets_the_view_then_the_events_and_its_commands_reach_the_engine(
         r#"{"keep_tx5":true}"#,
         // File → "Delete all *.wav && *.c2 files in SaveDir", "Yes".
         r#""delete_saved""#,
+        // File → "Open log directory", and the settings.
+        r#""open_log_folder""#,
         // "Lookup", "Add", and "Yes" to replace a line of CALL3.TXT.
         r#""lookup_call3""#,
         r#"{"add_to_call3":{"replace":false}}"#,
@@ -321,6 +323,10 @@ async fn a_page_gets_the_view_then_the_events_and_its_commands_reach_the_engine(
         r#"{"settings":{"web":{"lan":true}}}"#,
         // "Log QSO", as the page's window sends it.
         r#"{"log_qso":{"call":"F4BYA","grid":"JN19","mode":"FT8","start_ms":1797452550000,"end_ms":1797452595000,"freq_hz":7074417,"rst_sent":"+03","rst_rcvd":"+00","tx_power":"50","comment":"","name":"","keep_tx_power":true,"keep_comment":false}}"#,
+        // The window "QSO log": what it asks for, a QSO changed, a QSO deleted.
+        r#"{"logbook":{"asker":"page-x","find":"dl","span":"week","band":"20m","mode":null,"sort":"distance","ascending":true,"rows":500}}"#,
+        r#"{"edit_qso":{"id":1798000000000123,"call":"K1ABC","time_s":1797452550,"mode":"FT8","freq":"14.075500","rst_sent":"-10","rst_rcvd":"","grid":"FN42","comment":""}}"#,
+        r#"{"delete_qso":1798000000000123}"#,
         r#""shutdown""#,
     ] {
         page.send(Message::text(text)).await.unwrap();
@@ -368,6 +374,7 @@ async fn a_page_gets_the_view_then_the_events_and_its_commands_reach_the_engine(
             })),
             EngineCommand::KeepTx5(true),
             EngineCommand::DeleteSaved,
+            EngineCommand::OpenLogFolder,
             EngineCommand::LookupCall3,
             EngineCommand::AddToCall3 { replace: false },
             EngineCommand::AddToCall3 { replace: true },
@@ -499,6 +506,28 @@ async fn a_page_gets_the_view_then_the_events_and_its_commands_reach_the_engine(
                 keep_tx_power: true,
                 keep_comment: false,
             })),
+            EngineCommand::Logbook(logbook::Query {
+                asker: "page-x".into(),
+                find: "dl".into(),
+                span: logbook::Span::Week,
+                band: Some("20m".into()),
+                mode: None,
+                sort: logbook::Column::Distance,
+                ascending: true,
+                rows: 500,
+            }),
+            EngineCommand::EditQso(Box::new(logbook::Edit {
+                id: 1_798_000_000_000_123,
+                call: "K1ABC".into(),
+                time_s: Some(1_797_452_550),
+                mode: "FT8".into(),
+                freq: "14.075500".into(),
+                rst_sent: "-10".into(),
+                rst_rcvd: String::new(),
+                grid: "FN42".into(),
+                comment: String::new(),
+            })),
+            EngineCommand::DeleteQso(1_798_000_000_000_123),
         ]
     );
 }
@@ -681,7 +710,10 @@ fn the_page_has_a_sentence_for_all_the_engine_says_of_an_update() {
 /// has no way of writing anything as HTML.
 #[test]
 fn the_page_writes_what_it_is_told_as_text() {
-    let script = include_str!("../web/app.js");
+    let script = concat!(
+        include_str!("../web/app.js"),
+        include_str!("../web/logbook.js")
+    );
     for html in [
         "innerHTML",
         "outerHTML",
@@ -969,6 +1001,8 @@ async fn the_page_is_served_with_its_policy() {
     for (path, kind) in [
         ("/", "text/html"),
         ("/app.js", "text/javascript"),
+        ("/logbook.html", "text/html"),
+        ("/logbook.js", "text/javascript"),
         ("/style.css", "text/css"),
         ("/palettes.json", "application/json"),
         ("/highlighting.json", "application/json"),

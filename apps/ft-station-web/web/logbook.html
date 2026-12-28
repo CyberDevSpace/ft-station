@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- The window "QSO log": opened from the menu "View" of the page, which fills it and has the one
+     connection to the program (`serveLogbook` in app.js). -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>QSO log</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='b' x1='0' y1='0' x2='0' y2='64' gradientUnits='userSpaceOnUse'%3E%3Cstop offset='0' stop-color='%231552c0'/%3E%3Cstop offset='1' stop-color='%23051d52'/%3E%3C/linearGradient%3E%3Cfilter id='g' x='-50%25' y='-50%25' width='200%25' height='200%25'%3E%3CfeGaussianBlur stdDeviation='1.6'/%3E%3C/filter%3E%3Cg id='f'%3E%3Crect x='11' y='10' width='7' height='30' rx='1.6'/%3E%3Crect x='11' y='10' width='18' height='7' rx='1.6'/%3E%3Crect x='11' y='22' width='15' height='6.3' rx='1.6'/%3E%3Crect x='32' y='10' width='22' height='7' rx='1.6'/%3E%3Crect x='39.5' y='10' width='7' height='30' rx='1.6'/%3E%3Crect x='11.50' y='48.65' width='4.94' height='5.35' rx='.9'/%3E%3Crect x='17.64' y='50.75' width='4.94' height='3.25' rx='.9'/%3E%3Crect x='23.79' y='47.60' width='4.94' height='6.40' rx='.9'/%3E%3Crect x='29.93' y='51.80' width='4.94' height='2.20' rx='.9'/%3E%3Crect x='36.07' y='45.50' width='4.94' height='8.50' rx='.9'/%3E%3Crect x='42.21' y='46.55' width='4.94' height='7.45' rx='.9'/%3E%3Crect x='48.36' y='49.70' width='4.94' height='4.30' rx='.9'/%3E%3C/g%3E%3C/defs%3E%3Crect x='2' y='2' width='60' height='60' rx='13' fill='url(%23b)'/%3E%3Cuse href='%23f' fill='%23ffc800' opacity='.9' filter='url(%23g)'/%3E%3Cuse href='%23f' fill='%23ffd500'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="flags.css">
+<script src="logbook.js" defer></script>
+</head>
+<body class="logbook">
+<header id="logbook-filters">
+  <input id="find" type="search" size="30" autocomplete="off" spellcheck="false" data-i18n-placeholder="logbook_find" data-i18n-aria="logbook_find">
+  <select id="span" data-i18n-aria="log_start"></select>
+  <select id="band" data-i18n-aria="band"></select>
+  <select id="mode" data-i18n-aria="mode"></select>
+  <button type="button" id="edit" data-i18n="logbook_edit" disabled>Edit…</button>
+  <button type="button" id="delete" data-i18n="logbook_delete" disabled>Delete…</button>
+</header>
+<main id="logbook-list">
+  <table>
+    <thead><tr id="columns"></tr></thead>
+    <tbody id="qsos"></tbody>
+  </table>
+</main>
+<footer id="logbook-foot">
+  <span id="summary" aria-live="polite"></span>
+  <button type="button" id="more" hidden></button>
+</footer>
+<div id="offline" hidden data-i18n="offline">No connection to the program. Trying again…</div>
+<div id="gone" class="warning" hidden data-i18n="logbook_gone">The station's page is closed: this log is no longer kept up to date.</div>
+
+<dialog id="edit-dialog">
+  <form id="edit-form">
+    <h3 data-i18n="logbook_edit_title">Edit QSO</h3>
+    <div class="log-fields">
+      <label for="edit-call" data-i18n="log_call">Call</label>
+      <input id="edit-call" size="11" autocomplete="off" spellcheck="false">
+      <label for="edit-start" data-i18n="log_start">Start</label>
+      <input id="edit-start" size="19" autocomplete="off" spellcheck="false" data-i18n-title="log_time_tip">
+      <label for="edit-mode" data-i18n="mode">Mode</label>
+      <span><select id="edit-mode"></select></span>
+      <label for="edit-freq" data-i18n="band">Band</label>
+      <span><input id="edit-freq" size="11" autocomplete="off" spellcheck="false" data-i18n-title="log_freq_tip">
+        <span data-i18n="mhz">MHz</span></span>
+      <label for="edit-sent" data-i18n="rpt_sent">Rpt Sent</label>
+      <input id="edit-sent" size="5" autocomplete="off" spellcheck="false">
+      <label for="edit-rcvd" data-i18n="rpt_rcvd">Rpt Rcvd</label>
+      <input id="edit-rcvd" size="5" autocomplete="off" spellcheck="false">
+      <label for="edit-grid" data-i18n="log_grid">Grid</label>
+      <input id="edit-grid" size="6" autocomplete="off" spellcheck="false">
+      <label for="edit-comment" data-i18n="comments">Comments</label>
+      <input id="edit-comment" size="34" autocomplete="off">
+    </div>
+    <p id="edit-said" class="warning" aria-live="polite"></p>
+    <p class="hint" data-i18n="logbook_local"></p>
+    <p id="edit-waits" class="warning" data-i18n="logbook_still_waits"></p>
+    <div class="dialog-buttons">
+      <button type="button" id="edit-cancel" data-i18n="cancel">Cancel</button>
+      <button type="submit" data-i18n="ok">OK</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="delete-dialog">
+  <form id="delete-form">
+    <h3 id="delete-ask"></h3>
+    <p id="delete-what"></p>
+    <p class="hint" data-i18n="logbook_local"></p>
+    <p id="delete-said" class="warning" aria-live="polite"></p>
+    <p id="delete-waits" class="warning" data-i18n="logbook_still_waits"></p>
+    <div class="dialog-buttons">
+      <button type="button" id="delete-cancel" data-i18n="cancel">Cancel</button>
+      <button type="submit" data-i18n="delete">Delete</button>
+    </div>
+  </form>
+</dialog>
+</body>
+</html>

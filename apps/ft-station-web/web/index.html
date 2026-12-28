@@ -22,6 +22,7 @@
       <button type="button" id="open-button"><span data-i18n="open_recordings">Open recordings…</span> <kbd id="open-keys">Ctrl+O</kbd></button>
       <hr>
       <button type="button" id="delete-saved-button" data-i18n="delete_saved">Delete all *.wav &amp;&amp; *.c2 files in SaveDir</button>
+      <button type="button" class="open-log-dir" data-i18n="open_log_dir" data-i18n-title="open_log_dir_tip" hidden>Open log directory</button>
       <hr>
       <button type="button" id="settings-button"><span data-i18n="settings_menu">Settings…</span> <kbd>F2</kbd></button>
     </div>
@@ -32,6 +33,7 @@
     <button type="button" class="menu-title" id="m-view" aria-expanded="false" aria-controls="menu-view" data-i18n="view_menu">View</button>
     <div class="dropdown" id="menu-view" role="group" aria-labelledby="m-view" hidden>
       <label data-i18n-title="wide_graph_tip"><input type="checkbox" id="wide-graph" checked> <span data-i18n="wide_graph">Wide Graph</span></label>
+      <button type="button" id="logbook-button" data-i18n="logbook">QSO log</button>
       <label><input type="checkbox" id="dark-style" checked> <span data-i18n="dark_style">Use Dark Style</span></label>
     </div>
   </div>
@@ -1011,9 +1013,15 @@
         </div>
       </div>
     </div>
-    <p class="hint" id="config-dir"></p>
-    <!-- The buttons, in the order Windows gives them. -->
+    <div id="config-row">
+      <button type="button" class="open-log-dir" data-i18n="open_log_dir" data-i18n-title="open_log_dir_tip" hidden>Open log directory</button>
+      <p class="hint" id="config-dir"></p>
+    </div>
+    <p id="settings-said" class="warning" aria-live="polite"></p>
+    <!-- The buttons, in the order Windows gives them; "Save", which leaves the dialog open, before
+         them while there is something to save. -->
     <div class="dialog-buttons">
+      <button type="button" id="settings-save" data-i18n="save_settings" data-i18n-title="save_settings_tip" hidden>Save</button>
       <button type="submit" data-i18n="ok">OK</button>
       <button type="button" class="cancel" data-i18n="cancel">Cancel</button>
     </div>

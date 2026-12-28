@@ -180,6 +180,7 @@ checked=$(state)
 step fmt cargo fmt --all --check -- --color never
 step dependencies cargo deny --locked check bans licenses sources
 step page-syntax node --check apps/ft-station-web/web/app.js
+step logbook-syntax node --check apps/ft-station-web/web/logbook.js
 step page-lint npx --yes "$BIOME" lint --error-on-warnings apps/ft-station-web/web
 # Rule 11: the recordings are the ones testdata/SHA256SUMS names, and it names every file there
 # but itself and the account of where they come from.

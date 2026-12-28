@@ -13,6 +13,7 @@ pub mod flags;
 pub mod grid;
 pub mod highlight;
 pub mod ignore;
+pub mod logbook;
 pub mod lotw;
 pub mod marks;
 pub mod message;

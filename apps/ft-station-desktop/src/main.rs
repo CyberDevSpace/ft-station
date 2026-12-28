@@ -73,6 +73,7 @@ fn main() -> ExitCode {
         config_dir: args.config_dir,
         cty_fallbacks: fts_engine::settings::cty_files(),
         speaker: true,
+        program_log: true,
         // The window can always show the question before an upload, so LoTW is offered to the
         // site's page whether or not the web page is served beside it.
         lotw: LotwOptions {

@@ -196,6 +196,8 @@ impl View {
             | EngineEvent::FreeChoice(_)
             | EngineEvent::Call3Has(_)
             | EngineEvent::Folder(_)
+            | EngineEvent::Logbook(_)
+            | EngineEvent::LogbookChanged
             | EngineEvent::Quit => {}
             EngineEvent::Level(l) => self.level = Some(*l),
             EngineEvent::Rig(r) => self.rig = r.clone(),

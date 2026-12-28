@@ -590,6 +590,7 @@ mod tests {
         let ev = Events {
             tx: ev_tx,
             spectrum: Arc::default(),
+            log: None,
         };
         let mut state = State::new(dir.clone(), tx, ev, Vec::new());
         let mut o = LotwOptions {

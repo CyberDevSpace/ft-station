@@ -17,11 +17,27 @@ const STRINGS = {
     up: 'Up', up_tip: 'The folder this one is in', places: 'Places', look_in: 'Look in:',
     file: 'File', view_menu: 'View', decode_menu: 'Decode', settings_menu: 'Settings…',
     delete_saved: 'Delete all *.wav && *.c2 files in SaveDir', confirm_delete: 'Confirm Delete',
+    open_log_dir: 'Open log directory',
+    open_log_dir_tip: 'Show the folder of the log and the saved recordings in the file manager',
+    save_settings: 'Save', save_settings_tip: 'Save what is changed and leave the settings open',
     delete_saved_ask: 'Are you sure you want to delete all *.wav and *.c2 files in "%1"?',
     delete_saved_note: 'Only the recordings "Save" made go: other files there stay.',
     yes: 'Yes', no: 'No',
     enable_ap: 'Enable AP',
     wide_graph: 'Wide Graph', wide_graph_tip: 'Shows the waterfall',
+    logbook: 'QSO log', logbook_find: 'Callsign, country or square',
+    logbook_spans: 'All time|Today|7 days|30 days|Year', logbook_bands: 'All bands', logbook_modes: 'All modes',
+    logbook_columns: 'Date, UTC|Callsign|Country|Band|Mode|Sent|Rcvd|Grid|km|Comments',
+    logbook_summary: 'QSOs: %1 · callsigns: %2 · countries: %3 · squares: %4', logbook_more: 'Show more (%1 of %2 shown)',
+    logbook_none: 'No QSOs found', logbook_waiting: 'waits for the site',
+    logbook_edit: 'Edit…',
+    logbook_delete: 'Delete…',
+    logbook_edit_title: 'Edit QSO',
+    logbook_delete_ask: 'Delete the QSO with %1 from the log?',
+    logbook_local: 'Only the log file on this computer changes. The site, LoTW and other programs keep the QSO as they have it.',
+    logbook_still_waits: 'It still waits for the site, and will go there as it was logged.',
+    logbook_gone: 'The station\'s page is closed: this log is no longer kept up to date.',
+    logbook_blocked: 'The browser did not let the QSO log\'s window open.',
     dark_style: 'Use Dark Style',
     agcc: 'AGCc',
     agcc_tip: "AGC compensation: evens out the receiver's gain at the start of each period. For a receiver with its AGC on.",
@@ -503,6 +519,9 @@ const STRINGS = {
     up: 'Вгору', up_tip: 'Тека, в якій лежить ця', places: 'Місця', look_in: 'Шукати в:',
     file: 'Файл', view_menu: 'Вигляд', decode_menu: 'Декодування', settings_menu: 'Налаштування…',
     delete_saved: 'Видалити всі файли *.wav і *.c2 з каталогу збереження', confirm_delete: 'Підтвердіть видалення',
+    open_log_dir: 'Відкрити каталог журналу',
+    open_log_dir_tip: 'Показати теку, де лежать журнал і збережені записи, у файловому менеджері',
+    save_settings: 'Зберегти', save_settings_tip: 'Зберегти зміни й лишити налаштування відкритими',
     delete_saved_ask: 'Ви впевнені, що хочете видалити всі файли *.wav і *.c2 з «%1»?',
     delete_saved_note: 'Видаляються лише записи, які зробило «Збереження»: інші файли там лишаються.',
     yes: 'Так', no: 'Ні',
@@ -511,6 +530,19 @@ const STRINGS = {
     add_to_call3: 'Додати до CALL3.TXT', call3_replace: '%1\nвже є в CALL3.TXT; замінити?',
     enable_ap: 'Апріорне декодування',
     wide_graph: 'Широкий графік', wide_graph_tip: 'Показує водоспад',
+    logbook: 'Журнал зв\'язків', logbook_find: 'Позивний, країна чи локатор',
+    logbook_spans: 'Увесь час|Сьогодні|7 днів|30 днів|Рік', logbook_bands: 'Усі діапазони', logbook_modes: 'Усі режими',
+    logbook_columns: 'Дата, UTC|Позивний|Країна|Діапазон|Режим|Надано|Отримано|Локатор|км|Коментар',
+    logbook_summary: 'Зв\'язків: %1 · позивних: %2 · країн: %3 · квадратів: %4', logbook_more: 'Показати ще (показано %1 з %2)',
+    logbook_none: 'Зв\'язків не знайдено', logbook_waiting: 'чекає на сайт',
+    logbook_edit: 'Змінити…',
+    logbook_delete: 'Видалити…',
+    logbook_edit_title: 'Змінити зв\'язок',
+    logbook_delete_ask: 'Видалити зв\'язок з %1 із журналу?',
+    logbook_local: 'Зміниться лише файл журналу на цьому комп\'ютері. На сайті, в LoTW та в інших програмах зв\'язок лишиться, яким був.',
+    logbook_still_waits: 'Він ще чекає на сайт і піде туди таким, як був записаний.',
+    logbook_gone: 'Сторінку станції закрито: цей журнал більше не оновлюється.',
+    logbook_blocked: 'Браузер не дав відкрити вікно журналу.',
     dark_style: 'Темне оформлення',
     agcc: 'AGCc',
     agcc_tip: 'Компенсація АРУ: вирівнює підсилення приймача на початку кожного періоду. Для приймача з увімкненою АРУ.',
@@ -992,11 +1024,27 @@ const STRINGS = {
     up: 'Subir', up_tip: 'La carpeta que contiene esta', places: 'Lugares', look_in: 'Buscar en:',
     file: 'Archivo', view_menu: 'Ver', decode_menu: 'Decodificar', settings_menu: 'Ajustes…',
     delete_saved: 'Borrar todos los archivos *.wav y *.c2 guardados', confirm_delete: 'Confirmar borrado',
+    open_log_dir: 'Abrir directorio de log',
+    open_log_dir_tip: 'Mostrar en el gestor de archivos la carpeta del log y de las grabaciones guardadas',
+    save_settings: 'Guardar', save_settings_tip: 'Guardar los cambios y dejar abiertos los ajustes',
     delete_saved_ask: '¿Seguro que desea borrar todos los archivos *.wav y *.c2 de "%1"?',
     delete_saved_note: 'Solo se borran las grabaciones hechas por "Guardar": los demás archivos se quedan.',
     yes: 'Sí', no: 'No',
     enable_ap: 'Habilitar AP',
     wide_graph: 'Cascada', wide_graph_tip: 'Muestra la cascada',
+    logbook: 'Log de QSO', logbook_find: 'Indicativo, país o cuadrícula',
+    logbook_spans: 'Todo|Hoy|7 días|30 días|Año', logbook_bands: 'Todas las bandas', logbook_modes: 'Todos los modos',
+    logbook_columns: 'Fecha, UTC|Indicativo|País|Banda|Modo|Enviado|Recibido|Locator|km|Comentarios',
+    logbook_summary: 'QSO: %1 · indicativos: %2 · países: %3 · cuadrículas: %4', logbook_more: 'Mostrar más (%1 de %2)',
+    logbook_none: 'No se encontraron QSO', logbook_waiting: 'espera al sitio',
+    logbook_edit: 'Editar…',
+    logbook_delete: 'Eliminar…',
+    logbook_edit_title: 'Editar QSO',
+    logbook_delete_ask: '¿Eliminar del log el QSO con %1?',
+    logbook_local: 'Solo cambia el archivo del log en este ordenador. El sitio, LoTW y otros programas conservan el QSO como lo tienen.',
+    logbook_still_waits: 'Todavía espera al sitio y se enviará tal como se registró.',
+    logbook_gone: 'La página de la estación está cerrada: este log ya no se actualiza.',
+    logbook_blocked: 'El navegador no permitió abrir la ventana del log.',
     dark_style: 'Utilizar Modo Oscuro',
     agcc: 'AGCc',
     agcc_tip: 'Compensación del AGC: iguala la ganancia del receptor al comienzo de cada periodo. Para un receptor con el AGC activado.',
@@ -1477,11 +1525,27 @@ const STRINGS = {
     up: 'Su', up_tip: 'La cartella che contiene questa', places: 'Luoghi', look_in: 'Cerca in:',
     file: 'File', view_menu: 'Vista', decode_menu: 'Decodifica', settings_menu: 'Impostazioni…',
     delete_saved: 'Elimina tutti i file *.wav e *.c2 salvati', confirm_delete: 'Conferma eliminazione',
+    open_log_dir: 'Apri la cartella del log',
+    open_log_dir_tip: 'Mostra nel gestore di file la cartella del log e delle registrazioni salvate',
+    save_settings: 'Salva', save_settings_tip: 'Salva le modifiche e lascia aperte le impostazioni',
     delete_saved_ask: 'Eliminare davvero tutti i file *.wav e *.c2 in "%1"?',
     delete_saved_note: 'Si eliminano solo le registrazioni fatte da "Salva": gli altri file restano.',
     yes: 'Sì', no: 'No',
     enable_ap: 'Abilita AP',
     wide_graph: 'Grafico ampio', wide_graph_tip: 'Mostra la cascata',
+    logbook: 'Log dei QSO', logbook_find: 'Nominativo, paese o quadrato',
+    logbook_spans: 'Sempre|Oggi|7 giorni|30 giorni|Anno', logbook_bands: 'Tutte le bande', logbook_modes: 'Tutti i modi',
+    logbook_columns: 'Data, UTC|Nominativo|Paese|Banda|Modo|Inviato|Ricevuto|Locatore|km|Commenti',
+    logbook_summary: 'QSO: %1 · nominativi: %2 · paesi: %3 · quadrati: %4', logbook_more: 'Mostra altri (%1 di %2)',
+    logbook_none: 'Nessun QSO trovato', logbook_waiting: 'attende il sito',
+    logbook_edit: 'Modifica…',
+    logbook_delete: 'Elimina…',
+    logbook_edit_title: 'Modifica QSO',
+    logbook_delete_ask: 'Eliminare dal log il QSO con %1?',
+    logbook_local: 'Cambia solo il file del log su questo computer. Il sito, LoTW e gli altri programmi tengono il QSO come lo hanno.',
+    logbook_still_waits: 'Attende ancora il sito e ci andrà come è stato registrato.',
+    logbook_gone: 'La pagina della stazione è chiusa: questo log non viene più aggiornato.',
+    logbook_blocked: 'Il browser non ha lasciato aprire la finestra del log.',
     dark_style: 'Usa lo stile scuro',
     agcc: 'AGCc',
     agcc_tip: "Compensazione dell'AGC: uniforma il guadagno del ricevitore all'inizio di ogni periodo. Per un ricevitore con l'AGC attivo.",
@@ -1962,11 +2026,27 @@ const STRINGS = {
     up: '上へ', up_tip: '1つ上のフォルダー', places: '場所', look_in: '探す場所:',
     file: 'ファイル', view_menu: '表示', decode_menu: 'デコード', settings_menu: '設定…',
     delete_saved: '保存フォルダーの*.wavと*.c2をすべて削除', confirm_delete: '削除確認',
+    open_log_dir: 'ログディレクトリを開く',
+    open_log_dir_tip: 'ログと保存した録音のフォルダーをファイルマネージャーで開きます',
+    save_settings: '保存', save_settings_tip: '変更を保存し、設定は開いたままにします',
     delete_saved_ask: '"%1"のすべての*.wavと*.c2ファイルを削除していいですか?',
     delete_saved_note: '削除されるのは「保存」が作った録音だけです。ほかのファイルは残ります。',
     yes: 'はい', no: 'いいえ',
     enable_ap: 'AP使用',
     wide_graph: 'ワイドグラフ', wide_graph_tip: 'ウォーターフォールを表示',
+    logbook: '交信ログ', logbook_find: 'コールサイン、国、スクエア',
+    logbook_spans: '全期間|今日|7日間|30日間|1年', logbook_bands: '全バンド', logbook_modes: '全モード',
+    logbook_columns: '日時 UTC|コールサイン|国|バンド|モード|送信|受信|グリッド|km|コメント',
+    logbook_summary: 'QSO: %1 · コールサイン: %2 · 国: %3 · スクエア: %4', logbook_more: 'さらに表示（%2件中%1件）',
+    logbook_none: 'QSOが見つかりません', logbook_waiting: 'サイトの接続待ち',
+    logbook_edit: '編集…',
+    logbook_delete: '削除…',
+    logbook_edit_title: 'QSOを編集',
+    logbook_delete_ask: '%1 とのQSOをログから削除しますか？',
+    logbook_local: '変わるのはこのコンピューターのログファイルだけです。サイト、LoTW、他のプログラムのQSOはそのままです。',
+    logbook_still_waits: 'このQSOはまだサイトの接続を待っていて、記録されたときの内容で送られます。',
+    logbook_gone: '局のページが閉じられたため、このログは更新されません。',
+    logbook_blocked: 'ブラウザーが交信ログのウィンドウを開けませんでした。',
     dark_style: 'ダークスタイルを使用',
     agcc: 'AGCc',
     agcc_tip: 'AGC補償: 各ピリオドの始めの受信機ゲインをならします。AGCがオンの受信機用です。',
@@ -2447,11 +2527,27 @@ const STRINGS = {
     up: 'Aufwärts', up_tip: 'Der übergeordnete Ordner', places: 'Orte', look_in: 'Suchen in:',
     file: 'Datei', view_menu: 'Ansicht', decode_menu: 'Dekodieren', settings_menu: 'Einstellungen…',
     delete_saved: 'Alle *.wav- und *.c2-Dateien im Speicherordner löschen', confirm_delete: 'Löschen bestätigen',
+    open_log_dir: 'Log-Ordner öffnen',
+    open_log_dir_tip: 'Den Ordner mit dem Log und den gespeicherten Aufnahmen im Dateimanager zeigen',
+    save_settings: 'Speichern', save_settings_tip: 'Änderungen speichern und die Einstellungen offen lassen',
     delete_saved_ask: 'Wirklich alle *.wav- und *.c2-Dateien in "%1" löschen?',
     delete_saved_note: 'Gelöscht werden nur Aufnahmen, die "Speichern" angelegt hat: andere Dateien bleiben.',
     yes: 'Ja', no: 'Nein',
     enable_ap: 'AP aktivieren',
     wide_graph: 'Wide Graph', wide_graph_tip: 'Zeigt den Wasserfall',
+    logbook: 'QSO-Log', logbook_find: 'Rufzeichen, Land oder Feld',
+    logbook_spans: 'Gesamte Zeit|Heute|7 Tage|30 Tage|Jahr', logbook_bands: 'Alle Bänder', logbook_modes: 'Alle Modi',
+    logbook_columns: 'Datum, UTC|Rufzeichen|Land|Band|Modus|Gesendet|Empf.|Locator|km|Kommentar',
+    logbook_summary: 'QSOs: %1 · Rufzeichen: %2 · Länder: %3 · Felder: %4', logbook_more: 'Mehr zeigen (%1 von %2 gezeigt)',
+    logbook_none: 'Keine QSOs gefunden', logbook_waiting: 'wartet auf die Website',
+    logbook_edit: 'Ändern…',
+    logbook_delete: 'Löschen…',
+    logbook_edit_title: 'QSO ändern',
+    logbook_delete_ask: 'Das QSO mit %1 aus dem Log löschen?',
+    logbook_local: 'Nur die Logdatei auf diesem Computer ändert sich. Die Website, LoTW und andere Programme behalten das QSO, wie sie es haben.',
+    logbook_still_waits: 'Es wartet noch auf die Website und geht so dorthin, wie es geloggt wurde.',
+    logbook_gone: 'Die Seite der Station ist geschlossen: Dieses Log wird nicht mehr aktualisiert.',
+    logbook_blocked: 'Der Browser hat das Fenster des QSO-Logs nicht geöffnet.',
     dark_style: 'Dunkles Design',
     agcc: 'AGCc',
     agcc_tip: 'AGC-Ausgleich: gleicht die Verstärkung des Empfängers am Anfang jeder Periode aus. Für Empfänger mit eingeschalteter AGC.',
@@ -2932,11 +3028,27 @@ const STRINGS = {
     up: 'Monter', up_tip: 'Le dossier qui contient celui-ci', places: 'Emplacements', look_in: 'Regarder dans :',
     file: 'Fichier', view_menu: 'Affichage', decode_menu: 'Décoder', settings_menu: 'Réglages…',
     delete_saved: 'Supprimer tous les fichiers *.wav et *.c2 enregistrés', confirm_delete: 'Confirmer la suppression',
+    open_log_dir: 'Ouvrir le dossier du log',
+    open_log_dir_tip: 'Afficher le dossier du log et des enregistrements dans le gestionnaire de fichiers',
+    save_settings: 'Enregistrer', save_settings_tip: 'Enregistrer les modifications et laisser les réglages ouverts',
     delete_saved_ask: 'Voulez-vous vraiment supprimer tous les fichiers *.wav et *.c2 de "%1" ?',
     delete_saved_note: 'Seuls les enregistrements créés par "Enregistrer" sont supprimés : les autres fichiers restent.',
     yes: 'Oui', no: 'Non',
     enable_ap: 'Activer AP',
     wide_graph: 'Wide Graph', wide_graph_tip: 'Affiche la cascade',
+    logbook: 'Log des QSO', logbook_find: 'Indicatif, pays ou carré',
+    logbook_spans: 'Tout|Aujourd\'hui|7 jours|30 jours|Année', logbook_bands: 'Toutes les bandes', logbook_modes: 'Tous les modes',
+    logbook_columns: 'Date, UTC|Indicatif|Pays|Bande|Mode|Envoyé|Reçu|Locator|km|Commentaires',
+    logbook_summary: 'QSO : %1 · indicatifs : %2 · pays : %3 · carrés : %4', logbook_more: 'Afficher plus (%1 sur %2)',
+    logbook_none: 'Aucun QSO trouvé', logbook_waiting: 'attend le site',
+    logbook_edit: 'Modifier…',
+    logbook_delete: 'Supprimer…',
+    logbook_edit_title: 'Modifier le QSO',
+    logbook_delete_ask: 'Supprimer du log le QSO avec %1 ?',
+    logbook_local: 'Seul le fichier du log sur cet ordinateur change. Le site, LoTW et les autres programmes gardent le QSO tel qu\'ils l\'ont.',
+    logbook_still_waits: 'Il attend encore le site et y partira tel qu\'il a été noté.',
+    logbook_gone: 'La page de la station est fermée : ce log n\'est plus mis à jour.',
+    logbook_blocked: 'Le navigateur n\'a pas laissé s\'ouvrir la fenêtre du log.',
     dark_style: 'Thème sombre',
     agcc: 'AGCc',
     agcc_tip: "Compensation de l'AGC : égalise le gain du récepteur au début de chaque période. Pour un récepteur dont l'AGC est active.",
@@ -3417,11 +3529,27 @@ const STRINGS = {
     up: 'W górę', up_tip: 'Folder, w którym jest ten', places: 'Miejsca', look_in: 'Szukaj w:',
     file: 'Plik', view_menu: 'Widok', decode_menu: 'Dekoduj', settings_menu: 'Ustawienia…',
     delete_saved: 'Usuń wszystkie zapisane pliki *.wav i *.c2', confirm_delete: 'Potwierdź usunięcie',
+    open_log_dir: 'Otwórz katalog logu',
+    open_log_dir_tip: 'Pokaż w menedżerze plików folder z logiem i zapisanymi nagraniami',
+    save_settings: 'Zapisz', save_settings_tip: 'Zapisz zmiany i pozostaw ustawienia otwarte',
     delete_saved_ask: 'Czy na pewno usunąć wszystkie pliki *.wav i *.c2 z "%1"?',
     delete_saved_note: 'Usuwane są tylko nagrania utworzone przez "Zapisz": inne pliki zostają.',
     yes: 'Tak', no: 'Nie',
     enable_ap: 'Włącz AP',
     wide_graph: 'Wide Graph', wide_graph_tip: 'Pokazuje wodospad',
+    logbook: 'Log QSO', logbook_find: 'Znak, kraj lub kwadrat',
+    logbook_spans: 'Cały czas|Dzisiaj|7 dni|30 dni|Rok', logbook_bands: 'Wszystkie pasma', logbook_modes: 'Wszystkie tryby',
+    logbook_columns: 'Data, UTC|Znak|Kraj|Pasmo|Tryb|Nadany|Odebrany|Lokator|km|Uwagi',
+    logbook_summary: 'QSO: %1 · znaki: %2 · kraje: %3 · kwadraty: %4', logbook_more: 'Pokaż więcej (pokazano %1 z %2)',
+    logbook_none: 'Nie znaleziono QSO', logbook_waiting: 'czeka na stronę',
+    logbook_edit: 'Zmień…',
+    logbook_delete: 'Usuń…',
+    logbook_edit_title: 'Zmień QSO',
+    logbook_delete_ask: 'Usunąć z logu QSO z %1?',
+    logbook_local: 'Zmienia się tylko plik logu na tym komputerze. Strona, LoTW i inne programy zachowują QSO takie, jakie mają.',
+    logbook_still_waits: 'Wciąż czeka na stronę i trafi tam tak, jak zostało zapisane.',
+    logbook_gone: 'Strona stacji jest zamknięta: ten log nie jest już aktualizowany.',
+    logbook_blocked: 'Przeglądarka nie pozwoliła otworzyć okna logu.',
     dark_style: 'Ciemny wygląd',
     agcc: 'AGCc',
     agcc_tip: 'Kompensacja ARW: wyrównuje wzmocnienie odbiornika na początku każdego okresu. Dla odbiornika z włączoną ARW.',
@@ -3902,11 +4030,27 @@ const STRINGS = {
     up: 'Omhoog', up_tip: 'De map waarin deze staat', places: 'Plaatsen', look_in: 'Zoeken in:',
     file: 'Bestand', view_menu: 'Beeld', decode_menu: 'Decoderen', settings_menu: 'Instellingen…',
     delete_saved: 'Alle opgeslagen *.wav- en *.c2-bestanden verwijderen', confirm_delete: 'Verwijderen bevestigen',
+    open_log_dir: 'Logmap openen',
+    open_log_dir_tip: 'De map met het log en de opgeslagen opnamen in het bestandsbeheer tonen',
+    save_settings: 'Opslaan', save_settings_tip: 'De wijzigingen opslaan en de instellingen open laten',
     delete_saved_ask: 'Weet u zeker dat u alle *.wav- en *.c2-bestanden in "%1" wilt verwijderen?',
     delete_saved_note: 'Alleen opnamen die "Opslaan" heeft gemaakt worden verwijderd: andere bestanden blijven.',
     yes: 'Ja', no: 'Nee',
     enable_ap: 'AP inschakelen',
     wide_graph: 'Wide Graph', wide_graph_tip: 'Toont de waterval',
+    logbook: 'QSO-log', logbook_find: 'Roepnaam, land of vak',
+    logbook_spans: 'Alles|Vandaag|7 dagen|30 dagen|Jaar', logbook_bands: 'Alle banden', logbook_modes: 'Alle modes',
+    logbook_columns: 'Datum, UTC|Roepnaam|Land|Band|Mode|Gezonden|Ontv.|Locator|km|Opmerkingen',
+    logbook_summary: 'QSO\'s: %1 · roepnamen: %2 · landen: %3 · vakken: %4', logbook_more: 'Meer tonen (%1 van %2 getoond)',
+    logbook_none: 'Geen QSO\'s gevonden', logbook_waiting: 'wacht op de site',
+    logbook_edit: 'Wijzigen…',
+    logbook_delete: 'Verwijderen…',
+    logbook_edit_title: 'QSO wijzigen',
+    logbook_delete_ask: 'Het QSO met %1 uit het log verwijderen?',
+    logbook_local: 'Alleen het logbestand op deze computer verandert. De site, LoTW en andere programma\'s houden het QSO zoals ze het hebben.',
+    logbook_still_waits: 'Het wacht nog op de site en gaat daarheen zoals het gelogd is.',
+    logbook_gone: 'De pagina van het station is gesloten: dit log wordt niet meer bijgewerkt.',
+    logbook_blocked: 'De browser liet het venster van het log niet openen.',
     dark_style: 'Donkere weergave',
     agcc: 'AGCc',
     agcc_tip: 'AGC-compensatie: vlakt de versterking van de ontvanger aan het begin van elke periode af. Voor een ontvanger met ingeschakelde AGC.',
@@ -4399,12 +4543,19 @@ function setLang(chosen) {
   translate();
 }
 
-function translate() {
-  document.documentElement.lang = lang;
-  for (const el of document.querySelectorAll('[data-i18n]')) el.textContent = t(el.dataset.i18n);
+// The words of a page: this one's, or the window "QSO log"'s.
+function translatePage(page) {
+  page.documentElement.lang = lang;
+  for (const el of page.querySelectorAll('[data-i18n]')) el.textContent = t(el.dataset.i18n);
   // A tip of several keys has them line by line.
-  for (const el of document.querySelectorAll('[data-i18n-title]')) el.title = el.dataset.i18nTitle.split(' ').map(t).join('\n');
-  for (const el of document.querySelectorAll('[data-i18n-aria]')) el.setAttribute('aria-label', t(el.dataset.i18nAria));
+  for (const el of page.querySelectorAll('[data-i18n-title]')) el.title = el.dataset.i18nTitle.split(' ').map(t).join('\n');
+  for (const el of page.querySelectorAll('[data-i18n-aria]')) el.setAttribute('aria-label', t(el.dataset.i18nAria));
+  for (const el of page.querySelectorAll('[data-i18n-placeholder]')) el.placeholder = t(el.dataset.i18nPlaceholder);
+}
+
+function translate() {
+  translatePage(document);
+  dressLogbook();
   for (const row of txRows) row.radio.setAttribute('aria-label', t('next_tx', row.radio.value));
   if (items) renderHighlighting();
   if (lists) renderCountries();
@@ -4420,7 +4571,11 @@ let socket = null;
 function connect() {
   const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
   ws.binaryType = 'arraybuffer';
-  ws.onopen = () => { $('offline').hidden = true; };
+  ws.onopen = () => {
+    $('offline').hidden = true;
+    $('settings-said').textContent = '';
+    dressLogbook();
+  };
   ws.onmessage = (m) => {
     if (typeof m.data !== 'string') { spectrumLine(new Uint8Array(m.data)); return; }
     const msg = JSON.parse(m.data);
@@ -4432,6 +4587,7 @@ function connect() {
       // An answer that did not reach the engine is asked for again.
       lotwAnswered = null;
       renderAll();
+      askLogbook();
       return;
     }
     if (view) event(msg);
@@ -4440,12 +4596,19 @@ function connect() {
     socket = null;
     $('offline').hidden = false;
     setTimeout(connect, 2000);
+    if (logbook) logbook.changing = null;
+    dressLogbook();
   };
   socket = ws;
 }
 
+const connected = () => !!socket && socket.readyState === WebSocket.OPEN;
+
+// `false` when there is no connection to send it over.
 function send(command) {
-  if (socket && socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify(command));
+  if (!connected()) return false;
+  socket.send(JSON.stringify(command));
+  return true;
 }
 
 // Every key and click on the page restarts the Tx watchdog; the engine is told at most once a
@@ -4518,6 +4681,8 @@ function event(msg) {
       view.logged.push(data);
       say(t(data.simulated ? 'logged_simulated' : 'logged', data.call), 'info');
       break;
+    case 'logbook': takeLogbook(data); break;
+    case 'logbook_changed': logChanged(); askLogbook(); break;
     case 'hidden': view.hidden = data; renderUaham(); break;
     case 'countries': view.countries = data; renderCountries(); break;
     case 'ignored': view.ignored = data; renderIgnored(); break;
@@ -4564,6 +4729,7 @@ function event(msg) {
     case 'notice':
       view.notices.push(data);
       say(data.text, data.level);
+      if (data.level !== 'info') logKept(data.text);
       break;
     case 'free_choice':
       say(freeChoiceText(data), data.to == null ? 'warning' : 'info');
@@ -4596,6 +4762,268 @@ function say(text, level) {
   n.title = text;
   n.className = 'notice ' + (level || '');
 }
+
+// ---------------------------------------------------------------- the window "QSO log"
+
+// A window of the browser's own (logbook.html), to be put on another screen while this page works
+// on. This page fills it and asks for it: the engine finds, orders and counts.
+const LOGBOOK_ROWS = 500;
+const LOGBOOK_SPANS = ['all', 'today', 'week', 'month', 'year'];
+// The columns in their order, and whether a click on one puts the list from its least first:
+// words from A, numbers and times from the greatest. The comments are in no order.
+const LOGBOOK_COLUMNS = [['time', false], ['call', true], ['country', true], ['band', true], ['mode', true], ['sent', false], ['received', false], ['grid', true], ['distance', false], [null, false]];
+
+let logbook = null;    // the window while it is open: `win`, what it was given, the QSO clicked on
+// What it asks for: kept while this page is open. Every page hears every answer, and takes the one
+// to its own question.
+const logbookQuery = { asker: `page-${Math.random().toString(36).slice(2)}`, find: '', span: 'all', band: null, mode: null, sort: 'time', ascending: false, rows: LOGBOOK_ROWS };
+
+function openLogbook() {
+  if (logbook && !logbook.win.closed) {
+    logbook.win.focus();
+    return;
+  }
+  if (!window.open('logbook.html', 'ft-station-logbook', 'popup,width=1080,height=620')) say(t('logbook_blocked'), 'warning');
+}
+
+// Its document; none while it loads or shows something else, as the browser's own page about an
+// address that does not answer.
+function logbookPage() {
+  if (!logbook || logbook.win.closed) return null;
+  try {
+    const page = logbook.win.document;
+    return page.getElementById('delete-form') ? page : null;
+  } catch {
+    return null;
+  }
+}
+
+// The dialog "edit" or "delete" stays until the program says that the log is changed: what was
+// typed is not lost to a refusal, which it shows, nor to a lost connection.
+function changeLog(dialog, command) {
+  if (logbook.changing) return;
+  const sent = send(command);
+  logbook.changing = sent ? dialog : null;
+  logbookPage().getElementById(dialog + '-said').textContent = sent ? '' : t('offline');
+}
+
+function logChanged() {
+  const page = logbookPage();
+  if (page && logbook.changing) page.getElementById(logbook.changing + '-dialog').close();
+  if (logbook) logbook.changing = null;
+}
+
+function logKept(why) {
+  const page = logbookPage();
+  if (!page || !logbook.changing) return;
+  page.getElementById(logbook.changing + '-said').textContent = why;
+  logbook.changing = null;
+}
+
+function askLogbook() {
+  if (logbook && logbook.win.closed) logbook = null;
+  if (logbook) send({ logbook: logbookQuery });
+}
+
+// An answer: the one to what the window asks now, a letter typed since left out.
+function takeLogbook(found) {
+  if (!logbookPage()) return;
+  const same = Object.keys(logbookQuery).every((k) => found.query[k] === logbookQuery[k]);
+  if (!same) return;
+  logbook.found = found;
+  renderLogbook();
+}
+
+// Its language, its look, and whether the program answers.
+function dressLogbook() {
+  const page = logbookPage();
+  if (!page) return;
+  translatePage(page);
+  page.title = t('logbook');
+  page.documentElement.classList.toggle('light', document.documentElement.classList.contains('light'));
+  page.getElementById('offline').hidden = $('offline').hidden;
+  renderLogbook();
+}
+
+// `2026-12-28 18:42`, UTC.
+const logbookTime = (e) => (e.time_s == null ? '' : new Date(e.time_s * 1000).toISOString().slice(0, 16).replace('T', ' '));
+
+function renderLogbook() {
+  const { win, found } = logbook;
+  const at = (id) => win.document.getElementById(id);
+  const q = logbookQuery;
+  const choose = (id, options, chosen) => {
+    at(id).replaceChildren(...options.map(([value, name]) => new Option(name, value, false, value === (chosen || ''))));
+  };
+  const names = t('logbook_spans').split('|');
+  choose('span', LOGBOOK_SPANS.map((s, i) => [s, names[i]]), q.span);
+  const few = (all, list) => [['', all], ...list.map((v) => [v, v])];
+  choose('band', few(t('logbook_bands'), found ? found.bands : []), q.band);
+  choose('mode', few(t('logbook_modes'), found ? found.modes : []), q.mode);
+
+  const heads = t('logbook_columns').split('|').map((name, i) => {
+    const th = document.createElement('th');
+    const [sort, up] = LOGBOOK_COLUMNS[i];
+    if (!sort) {
+      th.textContent = name;
+      return th;
+    }
+    const sorted = q.sort === sort;
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = name + (sorted ? (q.ascending ? ' ▲' : ' ▼') : '');
+    b.onclick = () => {
+      q.ascending = sorted ? !q.ascending : up;
+      q.sort = sort;
+      askLogbook();
+    };
+    if (sorted) th.setAttribute('aria-sort', q.ascending ? 'ascending' : 'descending');
+    th.append(b);
+    return th;
+  });
+  at('columns').replaceChildren(...heads);
+
+  const entries = found ? found.entries : [];
+  const rows = entries.map((e) => {
+    const tr = document.createElement('tr');
+    tr.tabIndex = 0;
+    tr.dataset.id = e.id;
+    const country = cell('');
+    country.append(cell('', e.flag ? `flag flag-${e.flag}` : 'flag none'), cell(e.country || ''));
+    const comment = cell('');
+    if (e.waiting) comment.append(cell(t('logbook_waiting'), 'warning'), ' ');
+    comment.append(e.comment);
+    comment.title = e.comment;
+    const cells = [cell(logbookTime(e)), cell(e.call, 'call'), country, cell(e.band), cell(e.mode), cell(e.rst_sent), cell(e.rst_rcvd), cell(e.grid), cell(e.km == null ? '' : String(e.km), 'num'), comment];
+    tr.append(...cells.map((c) => {
+      const td = document.createElement('td');
+      td.append(c);
+      return td;
+    }));
+    return tr;
+  });
+  const list = at('logbook-list');
+  const top = list.scrollTop;
+  at('qsos').replaceChildren(...rows);
+  list.scrollTop = top;
+  pickQso(logbook.picked);
+
+  let said = '';
+  if (found) said = found.qsos ? t('logbook_summary', found.qsos, found.calls, found.countries, found.squares) : t('logbook_none');
+  at('summary').textContent = said;
+  at('more').hidden = !found || entries.length >= found.qsos;
+  if (found) at('more').textContent = t('logbook_more', entries.length, found.qsos);
+}
+
+const pickedQso = () => logbook.found && logbook.found.entries.find((e) => e.id === logbook.picked);
+
+function pickQso(id) {
+  logbook.picked = id;
+  const page = logbook.win.document;
+  for (const tr of page.querySelectorAll('#qsos tr')) tr.classList.toggle('picked', Number(tr.dataset.id) === id);
+  for (const b of ['edit', 'delete']) page.getElementById(b).disabled = !pickedQso();
+}
+
+// What the operator changed in the QSO `was`, or what is wrong with it. A field left as it was is
+// not looked at: another program may have logged what this one would not.
+function editedQso(was, at) {
+  const text = (id) => at('edit-' + id).value.trim();
+  const edit = { id: was.id, call: text('call').toUpperCase(), time_s: was.time_s, mode: at('edit-mode').value, freq: was.freq, rst_sent: text('sent'), rst_rcvd: text('rcvd'), grid: text('grid'), comment: text('comment') };
+  if (!edit.call) return { wrong: t('log_no_call') };
+  if (text('start') !== (was.time_s == null ? '' : logTime(was.time_s * 1000))) {
+    const start = parseLogTime(text('start'));
+    if (start == null) return { wrong: t('log_bad_time', t('log_start')) };
+    edit.time_s = start / 1000;
+  }
+  if (text('freq') !== was.freq) {
+    const hz = dialFromText(text('freq'));
+    if (hz == null) return { wrong: t('log_bad_freq') };
+    edit.freq = (hz / 1e6).toFixed(6);
+  }
+  if (edit.grid && edit.grid !== was.grid && !/^[A-R]{2}[0-9]{2}([A-X]{2})?$/i.test(edit.grid)) return { wrong: t('log_bad_grid') };
+  return { edit };
+}
+
+function openQsoEdit() {
+  const e = pickedQso();
+  if (!e) return;
+  const at = (id) => logbook.win.document.getElementById(id);
+  const fields = { call: e.call, start: e.time_s == null ? '' : logTime(e.time_s * 1000), freq: e.freq, sent: e.rst_sent, rcvd: e.rst_rcvd, grid: e.grid, comment: e.comment };
+  for (const [id, value] of Object.entries(fields)) at('edit-' + id).value = value;
+  at('edit-mode').replaceChildren(...[...new Set([e.mode, 'FT8', 'FT4'])].map((m) => new Option(m, m)));
+  at('edit-mode').value = e.mode;
+  at('edit-said').textContent = '';
+  at('edit-waits').hidden = !e.waiting;
+  at('edit-form').onsubmit = (ev) => {
+    ev.preventDefault();
+    const { edit, wrong } = editedQso(e, at);
+    at('edit-said').textContent = wrong || '';
+    if (wrong) return;
+    changeLog('edit', { edit_qso: edit });
+  };
+  at('edit-dialog').showModal();
+}
+
+function askDeleteQso() {
+  const e = pickedQso();
+  if (!e) return;
+  const at = (id) => logbook.win.document.getElementById(id);
+  at('delete-ask').textContent = t('logbook_delete_ask', e.call);
+  at('delete-what').textContent = [logbookTime(e), e.band, e.mode].join('  ');
+  at('delete-waits').hidden = !e.waiting;
+  at('delete-said').textContent = '';
+  at('delete-form').onsubmit = (ev) => {
+    ev.preventDefault();
+    changeLog('delete', { delete_qso: e.id });
+  };
+  at('delete-dialog').showModal();
+}
+
+// The window has loaded, or this page has, with the window open already (logbook.js): it is this
+// page's now. Its handlers are set, not added, so that they take the place of the old page's.
+window.serveLogbook = (win) => {
+  logbook = { win, found: null, picked: null, changing: null };
+  const page = win.document;
+  const at = (id) => page.getElementById(id);
+  const ask = (key, value) => {
+    logbookQuery[key] = value;
+    logbookQuery.rows = LOGBOOK_ROWS;
+    askLogbook();
+  };
+  at('find').value = logbookQuery.find;
+  at('find').oninput = (e) => ask('find', e.target.value);
+  at('span').onchange = (e) => ask('span', e.target.value);
+  at('band').onchange = (e) => ask('band', e.target.value || null);
+  at('mode').onchange = (e) => ask('mode', e.target.value || null);
+  at('more').onclick = () => {
+    logbookQuery.rows = logbook.found.entries.length + LOGBOOK_ROWS;
+    askLogbook();
+  };
+  const row = (e) => e.target.closest('tr');
+  at('qsos').onclick = (e) => { if (row(e)) pickQso(Number(row(e).dataset.id)); };
+  at('qsos').ondblclick = openQsoEdit;
+  at('qsos').onkeydown = (e) => {
+    if (e.key !== 'Enter' || !row(e)) return;
+    // The key is not also the "OK" of the dialog it opens.
+    e.preventDefault();
+    pickQso(Number(row(e).dataset.id));
+    openQsoEdit();
+  };
+  at('edit').onclick = openQsoEdit;
+  at('delete').onclick = askDeleteQso;
+  for (const id of ['edit', 'delete']) {
+    at(id + '-cancel').onclick = () => at(id + '-dialog').close();
+    at(id + '-dialog').onclose = () => { logbook.changing = null; };
+  }
+  // The operator is at the station, and Esc halts Tx as on this page, but for a dialog's own.
+  page.onpointerdown = activity;
+  page.onkeydown = (e) => {
+    activity();
+    if (e.key === 'Escape' && !page.querySelector('dialog[open]')) send('halt_tx');
+  };
+  dressLogbook();
+  askLogbook();
+};
 
 // ---------------------------------------------------------------- the two windows
 
@@ -5187,6 +5615,7 @@ function renderSettings() {
   $('dark-style').checked = !light;
   if (document.documentElement.classList.contains('light') !== light) {
     document.documentElement.classList.toggle('light', light);
+    dressLogbook();
     drawScale();
     drawPwrScale();
     renderLevel();
@@ -6680,11 +7109,12 @@ function openSettings() {
   renderRadio();
   renderLotwStations();
   renderLotwTab();
+  settingsAreSaved();
 }
 
-// The settings as the dialog has them.
-function formSettings() {
-  const s = structuredClone(view.settings);
+// The settings as the dialog has them: over the engine's, or over `base`.
+function formSettings(base = view.settings) {
+  const s = structuredClone(base);
   for (const el of $('settings-form').querySelectorAll('[data-path]')) {
     let v;
     if (el.type === 'radio') {
@@ -6709,7 +7139,34 @@ function formSettings() {
   return s;
 }
 
+// What "OK" would have given when the dialog opened, or at the last "Save", over the settings of
+// then: with nothing changed since, there is no "Save".
+let saved = null;
+
+// All that "OK" sends, as a text to compare. A LoTW password with no login is not kept.
+function settingsNow(base) {
+  const s = formSettings(base);
+  const lotwPassword = s.lotw.login ? $('lotw-password').value : '';
+  return JSON.stringify([s, $('settings-lang').value, $('qrz-password').value, lotwPassword]);
+}
+
+function settingsAreSaved() {
+  const base = structuredClone(view.settings);
+  saved = { base, now: settingsNow(base) };
+  $('settings-save').hidden = true;
+  $('settings-said').textContent = '';
+}
+
+function offerSave() {
+  if (saved && $('settings-dialog').open) $('settings-save').hidden = settingsNow(saved.base) === saved.now;
+}
+
+// `false`, the dialog and all in it left as they are, when there is no connection.
 function saveSettings() {
+  if (!connected()) {
+    $('settings-said').textContent = t('offline');
+    return false;
+  }
   const s = formSettings();
   // The language is the engine's, one for the page and the window.
   s.lang = $('settings-lang').value;
@@ -6724,6 +7181,7 @@ function saveSettings() {
   if (lotwPassword && s.lotw.login) send({ lotw_password: lotwPassword });
   $('lotw-password').value = '';
   setLang(s.lang);
+  return true;
 }
 
 // ---------------------------------------------------------------- LoTW
@@ -7637,6 +8095,10 @@ function wire() {
   rescaled();
   $('wf-controls').addEventListener('change', (e) => sendWaterfall({ controls: e.target.checked }));
   $('wide-graph').addEventListener('change', (e) => sendWaterfall({ hidden: !e.target.checked }));
+  $('logbook-button').addEventListener('click', () => {
+    closeDropdown();
+    openLogbook();
+  });
   $('dark-style').addEventListener('change', (e) => send({ settings: { ...view.settings, dark_style: e.target.checked } }));
   const number = (id, key) => $(id).addEventListener('change', (e) => {
     const v = parseInt(e.target.value, 10);
@@ -7711,9 +8173,23 @@ function wire() {
   });
   $('settings-form').addEventListener('submit', (e) => {
     e.preventDefault();
-    saveSettings();
-    $('settings-dialog').close();
+    if (saveSettings()) $('settings-dialog').close();
   });
+  $('settings-save').addEventListener('click', () => {
+    if (!$('settings-form').reportValidity()) return;
+    if (!saveSettings()) return;
+    $('config-dir').textContent = t('config_dir', view.config_dir);
+    settingsAreSaved();
+  });
+  // Once what the event does to the dialog is done: a list or a colour is changed by a click too.
+  for (const event of ['input', 'change', 'click', 'keyup', 'drop']) {
+    $('settings-dialog').addEventListener(event, () => setTimeout(offerSave));
+  }
+  // The folder opens on the engine's computer: from another one there would be nothing to see.
+  for (const button of document.querySelectorAll('.open-log-dir')) {
+    button.hidden = !LOOPBACK;
+    button.addEventListener('click', () => send('open_log_folder'));
+  }
   // "LoTW": the boxes and the Station Locations are the dialog's until "OK"; "Look again",
   // "Check the login" and "Stop" act at once, on what the engine has.
   $('lotw-stations').addEventListener('change', (e) => setLotwStation(e.target));

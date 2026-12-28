@@ -128,6 +128,7 @@ async fn run(args: Args) -> Result<(), String> {
         config_dir: args.config_dir,
         cty_fallbacks: fts_engine::settings::cty_files(),
         speaker: true,
+        program_log: true,
         // No window: the question before an upload is shown by a page, so LoTW is offered to
         // the site's pages only while one is connected, as the hub below counts them.
         lotw: LotwOptions {
