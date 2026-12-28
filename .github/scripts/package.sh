@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # The release's two archives of one target, from its `cargo build --release --target TARGET`:
 # ft-station-<build>-<os>-<arch>, each with the program, README.md, LICENSE and what
-# .github/scripts/bundle.py put in BUNDLE_DIR for the target (cty.dat, the licences, Hamlib's DLLs
-# on 64-bit Windows) in a folder of that name; .zip on Windows and macOS, .tar.gz on Linux, and
+# .github/scripts/bundle.py put in BUNDLE_DIR for the target (cty.dat, the licences, Hamlib's
+# library on 64-bit Windows and macOS) in a folder of that name; .zip on Windows and macOS, .tar.gz on Linux, and
 # beside each its SHA256 as `sha256sum` writes it.
 #
 #   .github/scripts/package.sh TARGET OUT_DIR BUNDLE_DIR

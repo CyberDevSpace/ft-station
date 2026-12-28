@@ -16,6 +16,11 @@ the release crates/fts-engine/src/hamlib_update.rs pins:
   libhamlib-4.dll, libusb-1.0.dll, libwinpthread-1.dll
   licenses/hamlib/              their licences, and where their sources are
 
+and for the two of macOS Hamlib's library too, built here from its source, of the same release:
+
+  libhamlib.4.dylib
+  licenses/hamlib/              its licences, and where its source is
+
   .github/scripts/bundle.py sources OUT_DIR
 
 puts in OUT_DIR the sources of the two libraries under the LGPL among those, Hamlib and libusb,
@@ -28,10 +33,14 @@ target's build, which has fetched the crates whose licences are read.
 import hashlib
 import io
 import json
+import os
 import pathlib
 import re
+import shutil
 import subprocess
 import sys
+import tarfile
+import tempfile
 import urllib.request
 import zipfile
 
@@ -46,6 +55,8 @@ TARGETS = [
 ]
 # Hamlib publishes no library for Windows on ARM.
 HAMLIB_TARGET = "x86_64-pc-windows-msvc"
+# Nor for macOS: there it is built, for this macOS and newer.
+HAMLIB_MACOS = {"x86_64-apple-darwin": "10.13", "aarch64-apple-darwin": "11.0"}
 PROGRAMS = ("ft-station-desktop", "ft-station-web")
 
 # Big CTY of 30 November 2026, VER20261130, by Jim Reisert, AD1C.
@@ -235,6 +246,68 @@ def hamlib_files(out):
     write(licences / "README.txt", readme.encode())
 
 
+def hamlib_source():
+    """The address of the source of the release hamlib_update.rs pins, and its version."""
+    version, url, _, _ = hamlib_release()
+    return url.rsplit("/", 1)[0] + f"/hamlib-{version}.tar.gz", version
+
+
+def hamlib_macos(target, out):
+    """Hamlib's library built for `target`, which this machine is, with its licences and where its
+    source is. Without libusb: what it adds is a few receivers and kits on USB, and it would be one
+    more library to bring."""
+    url, version = hamlib_source()
+    library = "libhamlib.4.dylib"
+    env = {**os.environ, "MACOSX_DEPLOYMENT_TARGET": HAMLIB_MACOS[target], "CFLAGS": "-O2", "CXXFLAGS": "-O2"}
+    with tempfile.TemporaryDirectory() as build:
+        with tarfile.open(fileobj=io.BytesIO(fetch(url, HAMLIB_SOURCE))) as source:
+            source.extractall(build, filter="data")
+        root = pathlib.Path(build) / f"hamlib-{version}"
+
+        def run(*command):
+            subprocess.run(command, cwd=root, env=env, check=True)
+
+        without = ("static", "winradio", "html-matrix", "dependency-tracking")
+        packages = ("libusb", "readline", "indi", "cxx-binding")
+        run(
+            "./configure",
+            "--quiet",
+            *(f"--disable-{feature}" for feature in without),
+            *(f"--without-{package}" for package in packages),
+        )
+        run("make", "--quiet", f"-j{os.cpu_count()}")
+        out.mkdir(parents=True, exist_ok=True)
+        # The file itself: what bears this name in the build is a link to it.
+        shutil.copyfile(root / "src" / ".libs" / library, out / library)
+        # Not the folder it was built to be installed in; the signature is made anew after it.
+        run("install_name_tool", "-id", f"@rpath/{library}", str(out.resolve() / library))
+        run("codesign", "--force", "--sign", "-", str(out.resolve() / library))
+        licences = out / "licenses" / "hamlib"
+        for name in ("LICENSE", "COPYING.LIB", "COPYING"):
+            write(licences / f"{name}.txt", (root / name).read_bytes())
+    needs = subprocess.run(
+        ["otool", "-L", str(out / library)], check=True, capture_output=True, text=True
+    ).stdout
+    print(needs)
+    foreign = [
+        line.split()[0]
+        for line in needs.splitlines()[1:]
+        if not line.split()[0].startswith(("/usr/lib/", "/System/", "@rpath/libhamlib"))
+    ]
+    if foreign:
+        fail(f"{library} needs what macOS does not have: {foreign}")
+    readme = (
+        f"{library} beside the program is Hamlib {version}, LGPL-2.1 or later (LICENSE.txt,\n"
+        "COPYING.LIB.txt), built unchanged from its source without libusb by\n"
+        ".github/scripts/bundle.py of FT Station.\n\n"
+        f"Its source is given with the release of FT Station it came with, as hamlib-{version}.tar.gz:\n"
+        "https://github.com/CyberDevSpace/ft-station/releases\n"
+        "and by its own project: https://github.com/Hamlib/Hamlib.\n\n"
+        "It may be replaced by another build of the same library.\n"
+    )
+    write(licences / "README.txt", readme.encode())
+
+
 def bundle(target, out):
     cty_zip = zipfile.ZipFile(io.BytesIO(fetch(CTY_URL, CTY_ZIP)))
     write(out / "cty.dat", member(cty_zip, "cty.dat", CTY_DAT))
@@ -248,12 +321,13 @@ def bundle(target, out):
     write(out / "licenses" / "rust-crates.txt", notices(target).encode())
     if target == HAMLIB_TARGET:
         hamlib_files(out)
+    if target in HAMLIB_MACOS:
+        hamlib_macos(target, out)
     print(f"{out}: {sum(1 for f in out.rglob('*') if f.is_file())} files for {target}")
 
 
 def sources(out):
-    version, url, _, _ = hamlib_release()
-    hamlib = url.rsplit("/", 1)[0] + f"/hamlib-{version}.tar.gz"
+    hamlib, _ = hamlib_source()
     for source_url, expected in ((hamlib, HAMLIB_SOURCE), (LIBUSB_URL, LIBUSB_SOURCE)):
         path = out / source_url.rsplit("/", 1)[1]
         write(path, fetch(source_url, expected))

@@ -147,7 +147,8 @@ pub struct Hamlib {
 
 impl Hamlib {
     /// The library at `path`, or where the system keeps it when `path` is empty: Linux's
-    /// `libhamlib.so.4`, macOS's `libhamlib.4.dylib` where Homebrew and MacPorts put it,
+    /// `libhamlib.so.4`, macOS's `libhamlib.4.dylib` beside the program, where the releases put
+    /// it, or where Homebrew and MacPorts do,
     /// Windows' `libhamlib-4.dll`, a copy another program installed among them.
     pub fn load(path: &str) -> Result<Arc<Hamlib>, String> {
         let path = path.trim();
@@ -397,8 +398,18 @@ pub fn default_library() -> String {
     default_names()[0].display().to_string()
 }
 
-/// Where the system keeps the library, in the order it is tried.
+/// The library the releases for macOS put beside the program, in its folder `dir`: the system does
+/// not look there by itself, as Windows does.
+fn beside(dir: &Path) -> Option<PathBuf> {
+    let library = dir.join("libhamlib.4.dylib");
+    library.is_file().then_some(library)
+}
+
+/// Where the library is, in the order it is tried: the program's own first, as an older one may
+/// have been left in the system.
 fn default_names() -> Vec<PathBuf> {
+    let exe = std::env::current_exe().ok();
+    let own = exe.and_then(|exe| beside(exe.parent()?));
     #[cfg(target_os = "macos")]
     let names = [
         "libhamlib.4.dylib",
@@ -411,7 +422,9 @@ fn default_names() -> Vec<PathBuf> {
     let names = ["libhamlib-4.dll", r"C:\WSJT\wsjtx\bin\libhamlib-4.dll"];
     #[cfg(all(unix, not(target_os = "macos")))]
     let names = ["libhamlib.so.4", "libhamlib.so"];
-    names.iter().map(PathBuf::from).collect()
+    own.into_iter()
+        .chain(names.iter().map(PathBuf::from))
+        .collect()
 }
 
 /// A C text Hamlib owns, as Rust's; empty for none.
@@ -830,6 +843,7 @@ fn ports() -> Vec<String> {
 pub(crate) mod tests {
     use super::*;
     use crate::settings::SerialParams;
+    use crate::tests::temp_dir;
 
     /// The library for the tests: `FTS_HAMLIB`, or the system's. Where there is none the tests
     /// that need it pass by, unless `FTS_HAMLIB_REQUIRED` says CI has installed it.
@@ -1097,5 +1111,16 @@ pub(crate) mod tests {
         let e = Hamlib::load("/nowhere/libhamlib.so.4").err().unwrap();
         assert!(e.starts_with("Hamlib: "), "{e}");
         assert!(e.contains("/nowhere/libhamlib.so.4"), "{e}");
+    }
+
+    /// The library beside the program goes before the system's, and only where it is.
+    #[test]
+    fn the_library_beside_the_program_is_found() {
+        let dir = temp_dir("hamlib-beside");
+        assert_eq!(beside(&dir), None);
+        let library = dir.join("libhamlib.4.dylib");
+        std::fs::write(&library, "").unwrap();
+        assert_eq!(beside(&dir), Some(library));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

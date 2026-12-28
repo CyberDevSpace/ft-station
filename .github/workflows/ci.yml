@@ -113,10 +113,11 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: '3.x'
-      # cty.dat, the licences, and on 64-bit Windows Hamlib's library, each checked by its SHA256.
+      # cty.dat, the licences, and Hamlib's library: on 64-bit Windows Hamlib's own, on macOS
+      # built from its source; each download is checked by its SHA256.
       - name: What goes beside the programs
         run: python .github/scripts/bundle.py "$TARGET" "bundle/$TARGET"
-      # On 64-bit Windows the transceiver tests drive the Hamlib that goes beside the programs,
+      # On 64-bit Windows and macOS the transceiver tests drive the Hamlib that goes beside the programs,
       # loaded as the programs load it. Every test is run, so that one push shows all that fails
       # on a system.
       - name: Test
@@ -125,6 +126,8 @@ jobs:
           if [ -f "bundle/$TARGET/libhamlib-4.dll" ]; then
             FTS_HAMLIB=$(cygpath -w "$PWD/bundle/$TARGET/libhamlib-4.dll")
             export FTS_HAMLIB FTS_HAMLIB_REQUIRED=1
+          elif [ -f "bundle/$TARGET/libhamlib.4.dylib" ]; then
+            export FTS_HAMLIB="$PWD/bundle/$TARGET/libhamlib.4.dylib" FTS_HAMLIB_REQUIRED=1
           fi
           cargo test --workspace --locked --no-fail-fast
       - name: Build
@@ -165,6 +168,26 @@ jobs:
           grep -q '<title>FT Station' "$dir/page.html" || { echo "::error::ft-station-web served no page"; exit 1; }
       - name: Pack
         run: .github/scripts/package.sh "$TARGET" dist "bundle/$TARGET"
+      # The program out of its archive, asked for a transceiver, takes the Hamlib beside it and
+      # not one of the system: its own log says which.
+      - name: The archive's Hamlib is the one used
+        if: runner.os == 'macOS'
+        run: |
+          dir=$(cd "$(mktemp -d)" && pwd -P)
+          unzip -q dist/ft-station-web-macos-*.zip -d "$dir"
+          app=$(echo "$dir"/ft-station-web-macos-*)
+          codesign --verify --verbose "$app/libhamlib.4.dylib"
+          mkdir "$dir/config"
+          echo '{"rig":{"kind":"hamlib","model":3073,"serial_port":"/dev/none"}}' > "$dir/config/settings.json"
+          "$app/ft-station-web" --config "$dir/config" --listen 127.0.0.1:7097 --no-browser --no-monitor &
+          pid=$!
+          for _ in $(seq 30); do
+            grep -q ' hamlib: ' "$dir"/config/logs/*.log 2>/dev/null && break
+            sleep 1
+          done
+          kill "$pid"
+          cat "$dir"/config/logs/*.log
+          grep -qF "$app/libhamlib.4.dylib" "$dir"/config/logs/*.log || { echo "::error::the Hamlib beside the program is not the one used"; exit 1; }
 
       # Inno Setup is not on the Windows images. Its installer is checked against the SHA256
       # that its GitHub release and its signature file on jrsoftware.org both state.
