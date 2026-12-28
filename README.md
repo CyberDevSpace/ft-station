@@ -46,7 +46,7 @@ Windows, Linux and macOS · a window or a page in the browser · free software u
 
 **Radio**
 - CAT through Hamlib, as a library or through `rigctld`, and OmniRig on Windows. PTT by CAT, DTR, RTS or VOX; split.
-- On 64-bit Windows Hamlib comes with the program, and "Update Hamlib" downloads Hamlib's own release, checked by its SHA256 before it is used.
+- On 64-bit Windows and macOS Hamlib comes with the program; on Windows "Update Hamlib" downloads Hamlib's own release, checked by its SHA256 before it is used.
 - A click on the waterfall sets the receive or transmit frequency.
 
 **Log and network**
@@ -83,7 +83,7 @@ Releases: [github.com/CyberDevSpace/ft-station/releases](https://github.com/Cybe
 
 `SHA256SUMS` lists the SHA256 of every file of the release. Check what you downloaded before running it: `sha256sum -c --ignore-missing SHA256SUMS`, or `Get-FileHash` in PowerShell.
 
-The program comes with what it needs: `cty.dat`, AD1C's list of countries, and on Windows x86_64 Hamlib's library. The `licenses` folder beside the program has their licences and those of the Rust crates built into it, and the release gives the sources of Hamlib and libusb beside the programs.
+The program comes with what it needs: `cty.dat`, AD1C's list of countries, and on Windows x86_64 and macOS Hamlib's library. The `licenses` folder beside the program has their licences and those of the Rust crates built into it, and the release gives the sources of Hamlib and libusb beside the programs.
 
 **Tried so far:** Windows 10 x86_64, receiving and transmitting at the author's station, and Linux x86_64, where it is developed. The workflow that makes a release runs the tests on all six targets, starts both programs there, and installs and uninstalls the Windows installers on x86_64 and ARM64; at a station nobody has tried the macOS and ARM64 builds yet.
 
@@ -106,7 +106,7 @@ Both keep their settings and the log in the same place, the system's configurati
    - **Windows x86_64:** Hamlib comes beside the program. "Settings" → "Radio" → "Hamlib library" can name another `libhamlib-4.dll`. OmniRig works without Hamlib.
    - **Windows on ARM:** Hamlib makes no library for it. OmniRig and `rigctld` work, and so does the x86_64 build, which Windows 11 on ARM runs.
    - **Linux:** Hamlib 4 from the distribution's packages (`libhamlib.so.4`).
-   - **macOS:** `libhamlib.4.dylib` from Homebrew or MacPorts, or the one inside an installed WSJT-X.
+   - **macOS:** Hamlib comes beside the program: keep `libhamlib.4.dylib` in the program's folder. "Hamlib library" can name another, as Homebrew's, which also has the few receivers and kits on USB that need libusb.
    - Without Hamlib the program still has `rigctld` over the network and VOX.
 4. Enable Tx when you are ready to transmit.
 

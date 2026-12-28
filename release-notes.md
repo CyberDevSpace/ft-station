@@ -1,21 +1,9 @@
-# 0.2.0
+# 0.2.1
 
 ## English
 
-- "QSO log" (menu "View"): your contacts in a window of their own, with search, filters and sorting. A contact can be changed or deleted, in the log file on this computer only.
-- "Save" in the settings, which keeps them open.
-- "Open log directory", in the menu "File" and in the settings.
-- Your personal logbook on uahamaward.com can go to LoTW through this program and TQSL. New and little tried: it asks before anything is sent.
-- The program tells when a newer version is out.
-- A log of the program itself, kept for 30 days in the folder "logs": send the day's file with a problem report. It has no passwords in it.
-- Fixed: a long error of the transceiver pushed the settings beyond the window.
+- macOS: Hamlib 4.7.2 comes with the program, so there is nothing to install for CAT. It has the Icom IC-7300MK2, and it is used before an older Hamlib of the system.
 
 ## Українська
 
-- «Журнал зв'язків» (меню «Вигляд»): ваші зв'язки в окремому вікні, з пошуком, фільтрами й сортуванням. Зв'язок можна змінити чи видалити, лише у файлі журналу на цьому комп'ютері.
-- «Зберегти» в налаштуваннях, яке їх не закриває.
-- Кнопка, що відкриває теку журналу, в меню «Файл» і в налаштуваннях.
-- Особистий журнал на uahamaward.com можна надіслати в LoTW через цю програму й TQSL. Це нове й мало випробуване: перед надсиланням програма питає.
-- Програма каже, коли вийшла новіша версія.
-- Журнал самої програми, 30 днів у теці «logs»: додайте файл за день до повідомлення про несправність. Паролів у ньому немає.
-- Виправлено: довга помилка трансивера виштовхувала налаштування за межі вікна.
+- macOS: Hamlib 4.7.2 іде разом із програмою, тож для CAT нічого ставити не треба. У ній є Icom IC-7300MK2, і програма бере її раніше за стару Hamlib із системи.
